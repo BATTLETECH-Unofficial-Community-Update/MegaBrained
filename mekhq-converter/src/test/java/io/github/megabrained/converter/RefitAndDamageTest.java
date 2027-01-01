@@ -162,6 +162,21 @@ class RefitAndDamageTest {
     }
 
     @Test
+    void heatSinkThatDoesNotFitInTheArm_leavesTheActuators() {
+        UnitInfo.InventoryItem heatSink = item(
+              "Gear_HeatSink_Generic_Double", "HeatSink", "DHS", "LeftArm", "Functional", null, null);
+        UnitInfo.InventoryItem ammo = item(
+              "Ammo_AmmunitionBox_Generic_AC10", "AmmunitionBox", "AC/10 Ammo", "LeftArm", "Functional", null, "AC10");
+
+        CustomMtfBuilder.BuildResult result = build(
+              loadByName("Centurion CN9-A"), List.of(heatSink, heatSink, ammo, ammo, heatSink));
+
+        assertTrue(result.success(), result.errorMessage());
+        assertTrue(result.mek().hasSystem(Mek.ACTUATOR_LOWER_ARM, Mek.LOC_LEFT_ARM));
+        assertTrue(result.mek().hasSystem(Mek.ACTUATOR_HAND, Mek.LOC_LEFT_ARM));
+    }
+
+    @Test
     void overweightRefit_isReported() {
         Mek locust = loadByName("Locust LCT-1V");
 

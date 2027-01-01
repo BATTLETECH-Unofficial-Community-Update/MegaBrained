@@ -520,7 +520,7 @@ public final class CustomMtfBuilder {
 
     private static boolean placeInLocation(
           Mek mek, Map<Integer, List<String>> slotsByLoc, int location, String name, int slotsNeeded) {
-        List<String> slots = slotsByLoc.get(location);
+        List<String> slots = new ArrayList<>(slotsByLoc.get(location));
         int capacity = mek.getNumberOfCriticalSlots(location);
 
         // An arm weapon that needs the room replaces the hand and then the lower arm actuator, as the rules allow
@@ -532,6 +532,7 @@ public final class CustomMtfBuilder {
             return false;
         }
         slots.addAll(Collections.nCopies(slotsNeeded, name));
+        slotsByLoc.put(location, slots);
         return true;
     }
 
