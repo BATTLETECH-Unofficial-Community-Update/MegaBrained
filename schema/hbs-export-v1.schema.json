@@ -1,0 +1,285 @@
+﻿{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/InternetDadCo/MegaBrained/schema/hbs-export-v1.schema.json",
+  "title": "HBS BattleTech Campaign Export Snapshot (hbs-export/v1)",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "exportedAtUtc",
+    "source",
+    "company",
+    "location",
+    "ship",
+    "reputation",
+    "personnel",
+    "techs",
+    "units",
+    "lastDropPairing"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "hbs-export/v1"
+    },
+    "exportedAtUtc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "object",
+      "required": ["exporterVersion", "simGameMode", "runtimeKind"],
+      "properties": {
+        "gameVersion": { "type": ["string", "null"] },
+        "runtimeKind": { "type": "string", "enum": ["retail", "ucu7", "unknown"] },
+        "exporterVersion": { "type": "string" },
+        "simGameMode": { "type": "string" },
+        "instanceGuid": { "type": ["string", "null"] },
+        "saveName": { "type": ["string", "null"] },
+        "difficulty": {
+          "type": "object",
+          "properties": {
+            "isIronman": { "type": "boolean" },
+            "settings": { "type": "object" }
+          }
+        },
+        "mods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "type": "string" },
+              "version": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "company": {
+      "type": "object",
+      "required": ["name", "campaignStartDate", "daysPassed", "currentDate", "funds"],
+      "properties": {
+        "name": { "type": "string" },
+        "factionId": { "type": ["string", "null"] },
+        "campaignStartDate": { "type": "string" },
+        "daysPassed": { "type": "integer", "minimum": 0 },
+        "currentDate": { "type": "string" },
+        "funds": { "type": "integer" },
+        "morale": { "type": "integer" },
+        "mechTechSkill": { "type": "integer" },
+        "medTechSkill": { "type": "integer" },
+        "reputation": { "type": "integer" },
+        "companyTags": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "heraldry": {
+          "type": ["object", "null"],
+          "properties": {
+            "id": { "type": ["string", "null"] },
+            "name": { "type": ["string", "null"] },
+            "textureLogoId": { "type": ["string", "null"] },
+            "primaryColor": { "type": ["string", "null"] },
+            "secondaryColor": { "type": ["string", "null"] },
+            "tertiaryColor": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "location": {
+      "type": "object",
+      "properties": {
+        "currentSystemId": { "type": ["string", "null"] },
+        "currentSystemName": { "type": ["string", "null"] },
+        "targetSystemId": { "type": ["string", "null"] },
+        "targetSystemName": { "type": ["string", "null"] },
+        "visitedSystemIds": { "type": "array", "items": { "type": "string" } },
+        "visitedSystemNames": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ship": {
+      "type": "object",
+      "properties": {
+        "curDropship": { "type": ["string", "null"] },
+        "curDropshipDefId": { "type": ["string", "null"] },
+        "curDropshipName": { "type": ["string", "null"] },
+        "purchasedUpgrades": { "type": "array", "items": { "type": "string" } },
+        "shipLoanMonths": { "type": "integer" },
+        "shipLoanMonthlyPayment": { "type": "integer" }
+      }
+    },
+    "reputation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["factionId", "rawValue"],
+        "properties": {
+          "factionId": { "type": "string" },
+          "rawValue": { "type": "integer" },
+          "hbsBand": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "personnel": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["guid", "callsign", "isCommander", "effectiveGunnery", "effectivePiloting", "effectiveGuts", "effectiveTactics"],
+        "properties": {
+          "guid": { "type": "string" },
+          "descriptionId": { "type": ["string", "null"] },
+          "isCommander": { "type": "boolean" },
+          "isDeceased": { "type": "boolean" },
+          "firstName": { "type": ["string", "null"] },
+          "lastName": { "type": ["string", "null"] },
+          "callsign": { "type": "string" },
+          "gender": { "type": ["string", "null"] },
+          "factionId": { "type": ["string", "null"] },
+          "age": { "type": ["integer", "null"] },
+          "biography": { "type": ["string", "null"] },
+          "dateOfHireDay": { "type": ["integer", "null"] },
+          "baseGunnery": { "type": "integer" },
+          "bonusGunnery": { "type": "integer" },
+          "effectiveGunnery": { "type": "integer" },
+          "basePiloting": { "type": "integer" },
+          "bonusPiloting": { "type": "integer" },
+          "effectivePiloting": { "type": "integer" },
+          "baseGuts": { "type": "integer" },
+          "bonusGuts": { "type": "integer" },
+          "effectiveGuts": { "type": "integer" },
+          "baseTactics": { "type": "integer" },
+          "bonusTactics": { "type": "integer" },
+          "effectiveTactics": { "type": "integer" },
+          "experienceSpent": { "type": "integer" },
+          "experienceUnspent": { "type": "integer" },
+          "injuries": { "type": "integer" },
+          "health": { "type": "integer" },
+          "bonusHealth": { "type": "integer" },
+          "lethalInjury": { "type": "boolean" },
+          "timeoutRemaining": { "type": "integer" },
+          "mechsKilled": { "type": "integer" },
+          "othersKilled": { "type": "integer" },
+          "abilityDefNames": { "type": "array", "items": { "type": "string" } },
+          "pilotTags": { "type": "array", "items": { "type": "string" } },
+          "portrait": {
+            "type": ["object", "null"],
+            "properties": {
+              "iconId": { "type": ["string", "null"] },
+              "portraitSettingsId": { "type": ["string", "null"] },
+              "renderedFile": { "type": ["string", "null"] },
+              "renderStatus": { "type": "string", "enum": ["rendered", "sprite_fallback", "unavailable"] },
+              "renderError": { "type": ["string", "null"] }
+            }
+          }
+        }
+      }
+    },
+    "techs": {
+      "type": "object",
+      "required": ["mechTechs", "medTechs"],
+      "properties": {
+        "mechTechs": { "$ref": "#/$defs/techList" },
+        "medTechs": { "$ref": "#/$defs/techList" }
+      }
+    },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["guid", "baySlot", "readyState", "unitKind", "locations", "inventory"],
+        "properties": {
+          "guid": { "type": "string" },
+          "baySlot": { "type": "integer" },
+          "readyState": { "type": "string", "enum": ["active", "readying"] },
+          "unitKind": { "type": "string", "enum": ["mech", "vehicle", "aerospace"] },
+          "defId": { "type": ["string", "null"] },
+          "chassisId": { "type": ["string", "null"] },
+          "uiName": { "type": ["string", "null"] },
+          "name": { "type": ["string", "null"] },
+          "unitRole": { "type": ["string", "null"] },
+          "tonnage": { "type": "number" },
+          "initialTonnage": { "type": "number" },
+          "weightClass": { "type": ["string", "null"] },
+          "topSpeed": { "type": "number" },
+          "walkVelocity": { "type": "number" },
+          "sprintVelocity": { "type": "number" },
+          "maxJumpjets": { "type": "integer" },
+          "chassisHeatsinks": { "type": "integer" },
+          "stockDiffStatus": { "type": "string", "enum": ["stock", "modified", "unknown"] },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["location", "currentArmor", "assignedArmor", "currentInternalStructure", "damageLevel"],
+              "properties": {
+                "location": { "type": "string" },
+                "currentArmor": { "type": "number" },
+                "assignedArmor": { "type": "number" },
+                "maxArmor": { "type": ["number", "null"] },
+                "currentRearArmor": { "type": ["number", "null"] },
+                "assignedRearArmor": { "type": ["number", "null"] },
+                "maxRearArmor": { "type": ["number", "null"] },
+                "currentInternalStructure": { "type": "number" },
+                "maxInternalStructure": { "type": ["number", "null"] },
+                "damageLevel": { "type": "string" }
+              }
+            }
+          },
+          "inventory": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["componentDefId", "componentDefType", "mountedLocation", "damageLevel"],
+              "properties": {
+                "componentDefId": { "type": "string" },
+                "componentDefType": { "type": "string" },
+                "uiName": { "type": ["string", "null"] },
+                "mountedLocation": { "type": "string" },
+                "damageLevel": { "type": "string" },
+                "hardpointSlot": { "type": "integer" },
+                "isFixed": { "type": "boolean" },
+                "tonnage": { "type": ["number", "null"] },
+                "inventorySize": { "type": ["integer", "null"] },
+                "category": { "type": ["string", "null"] },
+                "weaponSubType": { "type": ["string", "null"] },
+                "ammoCapacity": { "type": ["integer", "null"] },
+                "ammoCategoryId": { "type": ["string", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "lastDropPairing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["slotIndex", "unitGuid", "pilotGuid"],
+        "properties": {
+          "slotIndex": { "type": "integer" },
+          "unitGuid": { "type": ["string", "null"] },
+          "pilotGuid": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "techList": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "skill"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "details": { "type": ["string", "null"] },
+          "skill": { "type": "integer" }
+        }
+      }
+    }
+  }
+}

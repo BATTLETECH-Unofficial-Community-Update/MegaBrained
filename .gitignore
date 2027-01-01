@@ -1,0 +1,31 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+.vs/
+*.user
+*.suo
+
+# C# / .NET / ModTek build outputs
+hbs-mod/**/bin/
+hbs-mod/**/obj/
+hbs-mod/dist/
+hbs-mod/MegaBrained/bin/
+hbs-mod/MegaBrained/*.log
+
+# Java / Gradle build outputs
+mekhq-converter/.gradle/
+mekhq-converter/build/
+mekhq-converter/out/
+mekhq-converter/local.properties
+*.class
+*.jar
+!mekhq-converter/gradle/wrapper/gradle-wrapper.jar
+
+# Local test exports / scratch outputs
+exports/
+tmp/
+*.cpnx.gz
+*.cpnx
