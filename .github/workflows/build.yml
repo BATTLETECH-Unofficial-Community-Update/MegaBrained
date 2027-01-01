@@ -1,0 +1,300 @@
+name: Build & Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Optional version stamp (e.g. 0.1.0)'
+        required: false
+        default: ''
+  workflow_call:
+    inputs:
+      release_version:
+        description: 'Version string without leading v (e.g. 0.1.0)'
+        required: false
+        default: ''
+        type: string
+      require_managed_refs:
+        description: 'Fail the job if private BattleTech managed reference packages cannot be fetched'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: read
+
+env:
+  MEKHQ_VERSION: '0.51.01.17'
+  RETAIL_REFS_VERSION: '1.0.0'
+  UCU7_REFS_VERSION: '3.3.5-4B'
+  MODTEK_RELEASE_TAG: 'v5.0.25-UCU'
+
+jobs:
+  hbs-mod:
+    name: HBS Mod (C# Tests & Build)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Run offline HBS mod unit tests
+        run: dotnet test hbs-mod/tests/MegaBrained.Tests/MegaBrained.Tests.csproj -c Release --verbosity normal
+
+      - name: Fetch BattleTech managed references and ModTek
+        id: refs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUIRE_REFS: ${{ inputs.require_managed_refs }}
+        run: |
+          set -euo pipefail
+          org="BATTLETECH-Unofficial-Community-Update"
+
+          retail_url="https://nuget.pkg.github.com/${org}/download/battletech-retail-managedrefs/${RETAIL_REFS_VERSION}/battletech-retail-managedrefs.${RETAIL_REFS_VERSION}.nupkg"
+          ucu7_ver_lower="${UCU7_REFS_VERSION,,}"
+          ucu7_url="https://nuget.pkg.github.com/${org}/download/battletech-ucu7-managedrefs/${ucu7_ver_lower}/battletech-ucu7-managedrefs.${ucu7_ver_lower}.nupkg"
+
+          if ! curl -fsSL --retry 3 -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" -o "${RUNNER_TEMP}/retail-refs.nupkg" "${retail_url}"; then
+            msg="Could not download battletech-retail-managedrefs ${RETAIL_REFS_VERSION}. For org releases, grant ${GITHUB_REPOSITORY} Actions read access on the battletech-retail-managedrefs and battletech-ucu7-managedrefs GitHub Packages."
+            if [ "${REQUIRE_REFS}" = "true" ]; then
+              echo "::error::${msg}"
+              exit 1
+            fi
+            echo "::notice::${msg} Skipping DLL compile (offline xUnit tests passed)."
+            echo "available=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+
+          mkdir -p "${RUNNER_TEMP}/retail-refs"
+          unzip -q "${RUNNER_TEMP}/retail-refs.nupkg" "ref/net472/*" -d "${RUNNER_TEMP}/retail-refs"
+          rm -f "${RUNNER_TEMP}/retail-refs.nupkg"
+          echo "RETAIL_MANAGED=${RUNNER_TEMP}/retail-refs/ref/net472" >> "${GITHUB_ENV}"
+
+          if curl -fsSL --retry 3 -u "${GITHUB_ACTOR}:${GITHUB_TOKEN}" -o "${RUNNER_TEMP}/ucu7-refs.nupkg" "${ucu7_url}"; then
+            mkdir -p "${RUNNER_TEMP}/ucu7-refs"
+            unzip -q "${RUNNER_TEMP}/ucu7-refs.nupkg" "ref/net10.0/*" -d "${RUNNER_TEMP}/ucu7-refs"
+            rm -f "${RUNNER_TEMP}/ucu7-refs.nupkg"
+            echo "UCU7_MANAGED=${RUNNER_TEMP}/ucu7-refs/ref/net10.0" >> "${GITHUB_ENV}"
+          fi
+
+          curl -fsSL --retry 3 -o "${RUNNER_TEMP}/ModTek.zip" \
+            "https://github.com/${org}/ModTek/releases/download/${MODTEK_RELEASE_TAG}/ModTek-Unity7.zip"
+          mkdir -p "${RUNNER_TEMP}/modtek"
+          unzip -q "${RUNNER_TEMP}/ModTek.zip" "Mods/ModTek/lib/*" -d "${RUNNER_TEMP}/modtek"
+          rm -f "${RUNNER_TEMP}/ModTek.zip"
+
+          harmony_dir="${RUNNER_TEMP}/modtek/Mods/ModTek/lib"
+          if [ ! -f "${harmony_dir}/0Harmony.dll" ] && [ -f "${harmony_dir}/coreclr10/0Harmony.dll" ]; then
+            harmony_dir="${harmony_dir}/coreclr10"
+          fi
+          echo "MODTEK_LIB=${harmony_dir}" >> "${GITHUB_ENV}"
+          echo "available=true" >> "${GITHUB_OUTPUT}"
+
+      - name: Compile-check HBS mod against UCU 7
+        if: steps.refs.outputs.available == 'true' && env.UCU7_MANAGED != ''
+        run: |
+          dotnet build hbs-mod/src/MegaBrained.csproj -c Release --no-incremental \
+            -p:BattleTechManaged="${UCU7_MANAGED}" \
+            -p:ModTekLib="${MODTEK_LIB}" \
+            -p:OutputPath="${RUNNER_TEMP}/ucu7-check"
+
+      - name: Build shipping HBS mod (Retail net472, compatible with Retail 1.9.1 & UCU 7) and package zip
+        if: steps.refs.outputs.available == 'true'
+        env:
+          INPUT_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          ver="${INPUT_VERSION}"
+          if [ -z "${ver}" ]; then
+            ver="$(python3 -c 'import json; print(json.load(open("hbs-mod/MegaBrained/mod.json"))["Version"])')"
+          fi
+          asm_ver="$(python3 -c 'import re,sys; m=re.match(r"^(\d+\.\d+\.\d+)", sys.argv[1]); print((m.group(1) if m else "0.1.0") + ".0")' "${ver}")"
+
+          dotnet build hbs-mod/src/MegaBrained.csproj -c Release --no-incremental \
+            -p:BattleTechManaged="${RETAIL_MANAGED}" \
+            -p:ModTekLib="${MODTEK_LIB}" \
+            -p:AssemblyVersion="${asm_ver}" \
+            -p:FileVersion="${asm_ver}"
+
+          test -s hbs-mod/MegaBrained/bin/MegaBrained.dll
+
+          stage="${RUNNER_TEMP}/hbs-mod-stage/MegaBrained"
+          mkdir -p "${stage}/bin" dist/hbs-mod
+          cp hbs-mod/MegaBrained/mod.json hbs-mod/MegaBrained/settings.json "${stage}/"
+          cp hbs-mod/MegaBrained/bin/MegaBrained.dll "${stage}/bin/"
+          cp LICENSE.code hbs-mod/README.md "${stage}/"
+
+          # Stamp release version into staged mod.json when building a tagged release
+          python3 - "${stage}/mod.json" "${ver}" <<'PY'
+          import json, sys
+          path, ver = sys.argv[1], sys.argv[2]
+          with open(path, 'r', encoding='utf-8') as f:
+              data = json.load(f)
+          data['Version'] = ver
+          with open(path, 'w', encoding='utf-8', newline='\n') as f:
+              json.dump(data, f, indent=2)
+              f.write('\n')
+          PY
+
+          (cd "${RUNNER_TEMP}/hbs-mod-stage" && zip -qXr "${GITHUB_WORKSPACE}/dist/hbs-mod/MegaBrained-HBS-Mod-${ver}.zip" MegaBrained)
+          ls -lh dist/hbs-mod/
+
+      - name: Upload HBS mod artifact
+        if: steps.refs.outputs.available == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hbs-mod-dist
+          path: dist/hbs-mod/MegaBrained-HBS-Mod-*.zip
+          if-no-files-found: error
+
+  mekhq-converter-windows:
+    name: MekHQ Converter (Java 21 Check, Test & Single-File EXE)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle caching
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Cache MekHQ ${{ env.MEKHQ_VERSION }} distribution
+        id: mekhq-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mekhq-cache
+          key: mekhq-release-${{ env.MEKHQ_VERSION }}
+
+      - name: Download and extract MekHQ ${{ env.MEKHQ_VERSION }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cacheDir = Join-Path $env:RUNNER_TEMP 'mekhq-cache'
+          $tarFile = Join-Path $cacheDir "MekHQ-$env:MEKHQ_VERSION.tar.gz"
+          if (-not (Test-Path $tarFile)) {
+            New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+            $url = "https://github.com/MegaMek/mekhq/releases/download/v$env:MEKHQ_VERSION/MekHQ-$env:MEKHQ_VERSION.tar.gz"
+            Write-Host "Downloading $url ..."
+            curl.exe -fsSL --retry 3 -o $tarFile $url
+          }
+          $extractRoot = Join-Path $env:RUNNER_TEMP 'mekhq-extract'
+          if (Test-Path $extractRoot) { Remove-Item -Recurse -Force $extractRoot }
+          New-Item -ItemType Directory -Force -Path $extractRoot | Out-Null
+          tar.exe -xzf $tarFile -C $extractRoot
+          $mekhqDir = (Get-ChildItem -Directory $extractRoot | Select-Object -First 1).FullName
+          if (-not $mekhqDir -or -not (Test-Path (Join-Path $mekhqDir 'MekHQ.jar'))) {
+            $mekhqDir = $extractRoot
+          }
+          if (-not (Test-Path (Join-Path $mekhqDir 'MekHQ.jar'))) {
+            throw "MekHQ.jar not found after extracting $tarFile"
+          }
+          "MEKHQ_DIR=$mekhqDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Using MEKHQ_DIR=$mekhqDir"
+
+      - name: Build, Checkstyle, Spotless, JUnit 6 tests & package single-file EXE + JAR
+        shell: pwsh
+        working-directory: mekhq-converter
+        env:
+          INPUT_VERSION: ${{ inputs.release_version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $mekhqForward = $env:MEKHQ_DIR -replace '\\', '/'
+          $gradleArgs = @('check', 'spotlessCheck', 'packagePortable', "-PmekhqDir=$mekhqForward", '--no-daemon')
+          if (-not [string]::IsNullOrWhiteSpace($env:INPUT_VERSION)) {
+            $gradleArgs += "-PreleaseVersion=$env:INPUT_VERSION"
+          }
+          & '.\gradlew.bat' @gradleArgs
+          if ($LASTEXITCODE -ne 0) { throw "Gradle build failed with exit code $LASTEXITCODE" }
+          Get-ChildItem 'build\portable' | Select-Object Name, Length
+
+      - name: Smoke-test standalone single-file MegaBrainedConverter.exe in empty folder
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $isoDir = Join-Path $env:RUNNER_TEMP 'exe-isolated'
+          $outDir = Join-Path $env:RUNNER_TEMP 'exe-smoke-out'
+          New-Item -ItemType Directory -Force -Path $isoDir | Out-Null
+          $exe = Join-Path $isoDir 'MegaBrainedConverter.exe'
+          Copy-Item -Force 'mekhq-converter\build\portable\MegaBrainedConverter.exe' $exe
+
+          $env:MEKHQ_HOME = ''
+          $sample = (Resolve-Path 'schema\sample-hbs-export.json').Path
+          $proc = Start-Process -FilePath $exe -ArgumentList @('--input', $sample, '--mekhq', $env:MEKHQ_DIR, '--out', $outDir) -WorkingDirectory $isoDir -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "MegaBrainedConverter.exe exited with code $($proc.ExitCode)" }
+          $rep = Join-Path $outDir 'translation-report.md'
+          if (-not (Test-Path $rep)) { throw "Missing translation-report.md" }
+          $content = Get-Content -Raw -Path $rep
+          if ($content -notmatch 'RESULT=OK') { throw "Expected RESULT=OK in translation-report.md" }
+          Write-Host "Standalone single-file MegaBrainedConverter.exe verified: RESULT=OK"
+
+      - name: Upload MekHQ converter artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mekhq-converter-dist
+          path: |
+            mekhq-converter/build/portable/MegaBrainedConverter.exe
+            mekhq-converter/build/portable/MegaBrainedConverter.jar
+          if-no-files-found: error
+
+  mekhq-converter-linux:
+    name: MekHQ Converter (Linux Cross-Platform JAR Smoke Test)
+    needs: [mekhq-converter-windows]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Download converter artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mekhq-converter-dist
+          path: dist/converter
+
+      - name: Cache MekHQ ${{ env.MEKHQ_VERSION }} distribution
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mekhq-cache
+          key: mekhq-release-${{ env.MEKHQ_VERSION }}
+
+      - name: Smoke-test MegaBrainedConverter.jar on Linux
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/mekhq-cache" "${RUNNER_TEMP}/mekhq-extract"
+          tar_file="${RUNNER_TEMP}/mekhq-cache/MekHQ-${MEKHQ_VERSION}.tar.gz"
+          if [ ! -f "${tar_file}" ]; then
+            curl -fsSL --retry 3 -o "${tar_file}" \
+              "https://github.com/MegaMek/mekhq/releases/download/v${MEKHQ_VERSION}/MekHQ-${MEKHQ_VERSION}.tar.gz"
+          fi
+          tar -xzf "${tar_file}" -C "${RUNNER_TEMP}/mekhq-extract"
+          mekhq_dir="$(find "${RUNNER_TEMP}/mekhq-extract" -maxdepth 2 -name MekHQ.jar -printf '%h\n' | head -n 1)"
+          test -n "${mekhq_dir}"
+
+          out_dir="${RUNNER_TEMP}/linux-smoke-out"
+          java -Djava.awt.headless=true -Xmx2g -jar dist/converter/MegaBrainedConverter.jar \
+            --input "${PWD}/schema/sample-hbs-export.json" \
+            --mekhq "${mekhq_dir}" \
+            --out "${out_dir}"
+          grep -q 'RESULT=OK' "${out_dir}/translation-report.md"
+          echo "Cross-platform Linux MegaBrainedConverter.jar verified: RESULT=OK"

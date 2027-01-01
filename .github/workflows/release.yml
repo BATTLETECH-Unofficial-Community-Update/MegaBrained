@@ -1,0 +1,122 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version_label:
+        description: 'Version label for dry-run packaging (no GitHub Release published)'
+        required: false
+        default: '0.1.0-dev'
+
+permissions:
+  contents: write
+  packages: read
+  id-token: write
+  attestations: write
+
+jobs:
+  resolve-version:
+    name: Resolve Release Version
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      is_tag: ${{ steps.ver.outputs.is_tag }}
+      is_prerelease: ${{ steps.ver.outputs.is_prerelease }}
+    steps:
+      - id: ver
+        env:
+          INPUT_LABEL: ${{ inputs.version_label }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            ver="${GITHUB_REF_NAME#v}"
+            echo "is_tag=true" >> "${GITHUB_OUTPUT}"
+          else
+            ver="${INPUT_LABEL:-0.1.0-dev}"
+            ver="$(printf '%s' "${ver}" | tr -cd 'A-Za-z0-9._-')"
+            ver="${ver:-0.1.0-dev}"
+            echo "is_tag=false" >> "${GITHUB_OUTPUT}"
+          fi
+          if [[ "${ver}" == *-* ]]; then
+            echo "is_prerelease=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "is_prerelease=false" >> "${GITHUB_OUTPUT}"
+          fi
+          echo "version=${ver}" >> "${GITHUB_OUTPUT}"
+
+  build:
+    name: Build & Verify Release Artifacts
+    needs: [resolve-version]
+    uses: ./.github/workflows/build.yml
+    with:
+      release_version: ${{ needs.resolve-version.outputs.version }}
+      require_managed_refs: true
+
+  publish:
+    name: Package & Publish GitHub Release
+    needs: [resolve-version, build]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download HBS mod artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: hbs-mod-dist
+          path: release
+
+      - name: Download MekHQ converter artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mekhq-converter-dist
+          path: release
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          cd release
+          test -s MegaBrainedConverter.exe
+          test -s MegaBrainedConverter.jar
+          ls -1 MegaBrained-HBS-Mod-*.zip >/dev/null
+          sha256sum MegaBrainedConverter.exe MegaBrainedConverter.jar MegaBrained-HBS-Mod-*.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload combined release bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: megabrained-release-${{ needs.resolve-version.outputs.version }}
+          path: release/
+          if-no-files-found: error
+
+      - name: Attest build provenance
+        if: needs.resolve-version.outputs.is_tag == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            release/MegaBrainedConverter.exe
+            release/MegaBrainedConverter.jar
+            release/MegaBrained-HBS-Mod-*.zip
+
+      - name: Publish GitHub Release
+        if: needs.resolve-version.outputs.is_tag == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IS_PRE: ${{ needs.resolve-version.outputs.is_prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" release/* --clobber
+          else
+            extra_flags=()
+            if [ "${IS_PRE}" = "true" ]; then
+              extra_flags+=(--prerelease)
+            else
+              extra_flags+=(--latest)
+            fi
+            gh release create "${GITHUB_REF_NAME}" release/* \
+              --title "MegaBrained ${GITHUB_REF_NAME}" \
+              --verify-tag \
+              --generate-notes \
+              "${extra_flags[@]}"
+          fi

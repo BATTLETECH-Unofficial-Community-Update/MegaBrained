@@ -71,6 +71,12 @@ The output directory contains:
 - `userdata/data/mekfiles/` — Any generated custom `.mtf` refit files (copy into your MegaMek user directory `userdata/data/mekfiles/`)
 - `translation-report.md` and `translation-report.json` — Every mapping, approximation, fallback, and verification result
 
+## Automated Releases & CI/CD
+
+GitHub Actions workflows live under `.github/workflows/`:
+- **Build & Verify (`build.yml`):** Runs on every push to `main` and every pull request — executes C# xUnit tests (`hbs-mod`), compile-checks Retail 1.9.1 & UCU 7 builds when org managed-reference packages are accessible, runs Java 21 Checkstyle/Spotless/JUnit 6 tests against MekHQ `0.51.01.17`, builds `MegaBrainedConverter.exe` and `MegaBrainedConverter.jar`, and smoke-tests both on Windows (isolated single-file `.exe`) and Linux (single-file `.jar`).
+- **Release (`release.yml`):** Triggered automatically on any pushed `v*` tag (e.g., `git tag v0.1.0 && git push origin v0.1.0`) or via manual `workflow_dispatch` dry-run — builds all artifacts stamped with the tag version, generates `SHA256SUMS.txt`, attests build provenance, and publishes a GitHub Release with `MegaBrainedConverter.exe`, `MegaBrainedConverter.jar`, `MegaBrained-HBS-Mod-<version>.zip`, and `SHA256SUMS.txt`.
+
 ## Licensing and Attribution
 
 - All C# and Java source code is licensed under **GNU General Public License v3.0 (GPLv3)** ([LICENSE.code](LICENSE.code)).

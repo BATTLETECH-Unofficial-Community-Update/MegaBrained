@@ -7,7 +7,9 @@ plugins {
 }
 
 group = 'io.github.megabrained'
-version = '0.1.0'
+def resolvedVersion = project.findProperty('releaseVersion')?.toString()?.trim()
+version = resolvedVersion ? resolvedVersion : '0.1.0'
+def numericVersion = (version =~ /^(\d+\.\d+\.\d+)/) ? (version =~ /^(\d+\.\d+\.\d+)/)[0][1] + '.0' : '0.1.0.0'
 
 java {
     toolchain {
@@ -157,6 +159,8 @@ launch4j {
     productName = 'MegaBrained Converter'
     fileDescription = 'HBS BattleTech to MekHQ Campaign Converter'
     internalName = 'MegaBrainedConverter'
+    version = numericVersion
+    textVersion = project.version.toString()
     companyName = 'MegaBrained Contributors'
     copyright = 'Copyright (C) 2026-2027 MegaBrained Contributors (GPLv3)'
     supportUrl = 'https://github.com/BATTLETECH-Unofficial-Community-Update/MegaBrained'
