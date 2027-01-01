@@ -128,7 +128,7 @@ class CampaignConversionIntegrationTest {
         assertTrue(support.unitCrewGenerated() > 0, "Expected Leopard DropShip and Bulldog vehicle crew");
         assertTrue(support.mekTechsGenerated() > 0, "Expected shortfall MekTechs beyond 1 exported tech");
         assertTrue(support.mechanicsGenerated() > 0, "Expected Mechanic for Bulldog Medium Tank");
-        assertTrue(support.administratorsGenerated() >= 1 && support.administratorsGenerated() <= 15,
+        assertTrue((support.administratorsGenerated() >= 1) && (support.administratorsGenerated() <= 15),
               () -> "Expected reasonable administrator count (1..15), got " + support.administratorsGenerated());
         assertTrue(support.astechPoolAdded() > 0, "Expected astech pool additions");
         assertTrue(support.medicPoolAdded() > 0, "Expected medic pool additions");

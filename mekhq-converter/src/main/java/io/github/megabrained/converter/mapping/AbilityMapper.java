@@ -39,6 +39,7 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.report.TranslationReport;
@@ -58,7 +59,7 @@ import mekhq.campaign.personnel.generator.DefaultSpecialAbilityGenerator;
 public final class AbilityMapper {
     private static final MMLogger LOGGER = MMLogger.create(AbilityMapper.class);
     private static final String PASSIVE_RATIONALE =
-          "Stat-scaling passive trait folded into base MekHQ combat skills.";
+          Messages.getString("AbilityMapper.statScalingPassiveTraitFoldedInto");
 
     private final AbilityMapTable table;
 
@@ -97,14 +98,16 @@ public final class AbilityMapper {
                           hbsId,
                           "unmapped",
                           null,
-                          "No entry in maps/abilities.json."));
-                    report.addWarning("Unmapped ability/trait '" + hbsId + "' on pilot " + pilot.callsign());
+                          Messages.getString("AbilityMapper.noEntryInMapsAbilitiesJson")));
+                    report.addWarning(Messages.getString("AbilityMapper.unmappedAbilityTraitOnPilot",
+                          hbsId, pilot.callsign()));
                 }
                 continue;
             }
 
             if ("skip".equalsIgnoreCase(rule.policy())) {
-                String rationale = TextHelper.nonBlank(rule.rationale(), "Skipped per maps/abilities.json.");
+                String rationale = TextHelper.nonBlank(
+                      rule.rationale(), Messages.getString("AbilityMapper.skippedPerMapsAbilitiesJson"));
                 if (rule.isPassiveSkip()) {
                     report.recordSkippedPassiveTrait(hbsId, pilot.callsign(), rationale);
                 } else {
@@ -125,7 +128,7 @@ public final class AbilityMapper {
                       hbsId,
                       "unmapped",
                       null,
-                      "Mapping rule had policy='map' but no spaKey."));
+                      Messages.getString("AbilityMapper.mappingRuleHadPolicyMapBut")));
                 continue;
             }
 
@@ -138,9 +141,10 @@ public final class AbilityMapper {
                       hbsId,
                       "mapped",
                       spaKey,
-                      TextHelper.nonBlank(rule.rationale(), "Mapped via maps/abilities.json.")));
+                      TextHelper.nonBlank(
+                            rule.rationale(), Messages.getString("AbilityMapper.mappedViaMapsAbilitiesJson"))));
             } else {
-                String msg = "SPA key '" + spaKey + "' was not found in PersonnelOptions group '" + group + "'";
+                String msg = Messages.getString("AbilityMapper.spaKeyWasNotFoundIn", spaKey, group);
                 LOGGER.warn(msg);
                 report.addAbility(new TranslationReport.AbilityDecision(
                       pilot.callsign(),
@@ -148,7 +152,7 @@ public final class AbilityMapper {
                       "unmapped",
                       spaKey,
                       msg));
-                report.addWarning(msg + " (pilot " + pilot.callsign() + ")");
+                report.addWarning(Messages.getString("AbilityMapper.warningForPilot", msg, pilot.callsign()));
             }
         }
         return appliedCount;
@@ -189,10 +193,11 @@ public final class AbilityMapper {
                 added++;
                 report.addAbility(new TranslationReport.AbilityDecision(
                       pilot.callsign(),
-                      "(MekHQ generator)",
+                      Messages.getString("AbilityMapper.mekhqGenerator"),
                       "mekhq_generated",
                       spaKey,
-                      "Rolled by MekHQ DefaultSpecialAbilityGenerator (expLevel=" + expLevel + ")."));
+                      Messages.getString("AbilityMapper.rolledByMekhqDefaultspecialabilitygeneratorExplevel",
+                      expLevel)));
             }
         }
         return added;

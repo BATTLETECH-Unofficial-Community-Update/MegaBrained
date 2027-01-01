@@ -47,6 +47,7 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.campaign.ConversionOptions;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
 import jakarta.annotation.Nullable;
@@ -116,29 +117,31 @@ public final class ConverterFormValidator {
     public static ValidationResult validate(FormState state) {
         List<String> errors = new ArrayList<>();
 
-        Path inputFile = parseOptionalPath(state.inputPath(), "HBS export file", errors);
+        Path inputFile = parseOptionalPath(
+              state.inputPath(), Messages.getString("ConverterFormValidator.hbsExportFile"), errors);
         if ((inputFile == null) && isBlank(state.inputPath())) {
-            errors.add("Select an HBS export JSON file (hbs-export.json).");
+            errors.add(Messages.getString("ConverterFormValidator.selectAnHbsExportJsonFile"));
         } else if ((inputFile != null) && !Files.isRegularFile(inputFile)) {
-            errors.add("HBS export file does not exist: " + inputFile);
+            errors.add(Messages.getString("ConverterFormValidator.hbsExportFileDoesNotExist", inputFile));
         }
 
-        Path mekhqDir = parseOptionalPath(state.mekhqPath(), "MekHQ folder", errors);
+        Path mekhqDir = parseOptionalPath(
+              state.mekhqPath(), Messages.getString("ConverterFormValidator.mekhqFolder"), errors);
         boolean mekhqOk;
         String mekhqStatus;
         if (mekhqDir == null) {
             mekhqOk = false;
             if (isBlank(state.mekhqPath())) {
-                mekhqStatus = "Select a MekHQ installation folder.";
+                mekhqStatus = Messages.getString("ConverterFormValidator.selectAMekhqInstallationFolder");
                 errors.add(mekhqStatus);
             } else {
-                mekhqStatus = "Invalid MekHQ folder path syntax.";
+                mekhqStatus = Messages.getString("ConverterFormValidator.invalidMekhqFolderPathSyntax");
             }
         } else {
             String err = ConverterProcessLauncher.validateMekHqDir(mekhqDir);
             if (err == null) {
                 mekhqOk = true;
-                mekhqStatus = "Valid MekHQ installation (MekHQ.jar & MegaMek.jar found).";
+                mekhqStatus = Messages.getString("ConverterFormValidator.validMekhqInstallationMekhqJarMegamek");
             } else {
                 mekhqOk = false;
                 mekhqStatus = err;
@@ -146,21 +149,24 @@ public final class ConverterFormValidator {
             }
         }
 
-        Path outputDir = parseOptionalPath(state.outputPath(), "Output folder", errors);
+        Path outputDir = parseOptionalPath(
+              state.outputPath(), Messages.getString("ConverterFormValidator.outputFolder"), errors);
         if ((outputDir == null) && isBlank(state.outputPath())) {
-            errors.add("Select an output folder.");
+            errors.add(Messages.getString("ConverterFormValidator.selectAnOutputFolder"));
         } else if ((outputDir != null) && Files.exists(outputDir) && !Files.isDirectory(outputDir)) {
-            errors.add("Output path exists and is not a folder: " + outputDir);
+            errors.add(Messages.getString("ConverterFormValidator.outputPathExistsAndIsNot", outputDir));
         }
 
-        Path userDir = parseOptionalPath(state.userDirPath(), "MegaMek user data folder", errors);
+        Path userDir = parseOptionalPath(
+              state.userDirPath(), Messages.getString("ConverterFormValidator.megamekUserDataFolder"), errors);
         if ((userDir != null) && Files.exists(userDir) && !Files.isDirectory(userDir)) {
-            errors.add("MegaMek user data path is not a folder: " + userDir);
+            errors.add(Messages.getString("ConverterFormValidator.megamekUserDataPathIsNot", userDir));
         }
 
-        Path mapsDir = parseOptionalPath(state.mapsDirPath(), "Custom mapping tables folder", errors);
+        Path mapsDir = parseOptionalPath(
+              state.mapsDirPath(), Messages.getString("ConverterFormValidator.customMappingTablesFolder"), errors);
         if ((mapsDir != null) && !Files.isDirectory(mapsDir)) {
-            errors.add("Custom mapping tables folder does not exist: " + mapsDir);
+            errors.add(Messages.getString("ConverterFormValidator.customMappingTablesFolderDoesNot", mapsDir));
         }
 
         if (!errors.isEmpty()) {
@@ -325,7 +331,7 @@ public final class ConverterFormValidator {
         try {
             return Path.of(trimmed).toAbsolutePath().normalize();
         } catch (InvalidPathException ex) {
-            errors.add(fieldLabel + " path is invalid: " + ex.getMessage());
+            errors.add(Messages.getString("ConverterFormValidator.pathIsInvalid", fieldLabel, ex.getMessage()));
             return null;
         }
     }

@@ -36,6 +36,7 @@ package io.github.megabrained.converter.mapping;
 
 import java.util.Objects;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.report.TranslationReport;
 import mekhq.campaign.personnel.Person;
@@ -105,17 +106,22 @@ public final class SkillMapper {
         person.setCurrentEdge(gutsEntry.edge());
         person.setToughness(gutsEntry.toughness());
 
-        String skillsSummary = String.format("%s=%d (TN %d), %s=%d (TN %d), Tactics=%d, Leadership=%d",
+        String skillsSummary = Messages.getString("SkillMapper.skillsSummary",
               gunSkill, gunEntry.mekhqLevel(), gunEntry.tabletopTarget(),
               pilotSkill, pilotEntry.mekhqLevel(), pilotEntry.tabletopTarget(),
               tacticsEntry.tacticsLevel(),
               leadershipLevel);
-        String attrsSummary = String.format("BOD=%d WIL=%d INT=%d Edge=%d Tough=%d",
+        String attrsSummary = Messages.getString("SkillMapper.attributesSummary",
               gutsEntry.body(), willpower, tacticsEntry.intelligence(),
               gutsEntry.edge(), gutsEntry.toughness());
 
         String roleLabel = isVehicleCrew ? PersonnelRole.VEHICLE_CREW_GROUND.name() : PersonnelRole.MEKWARRIOR.name();
-        String notes = pilot.isCommander() ? "Commander" : (pilot.isDeceased() ? "Deceased (KIA)" : "");
+        String notes = "";
+        if (pilot.isCommander()) {
+            notes = Messages.getString("SkillMapper.commander");
+        } else if (pilot.isDeceased()) {
+            notes = Messages.getString("SkillMapper.deceasedKia");
+        }
         report.addSkill(new TranslationReport.SkillDecision(
               pilot.callsign(),
               roleLabel,

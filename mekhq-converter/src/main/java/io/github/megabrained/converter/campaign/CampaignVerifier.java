@@ -43,6 +43,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.report.TranslationReport;
 import megamek.logging.MMLogger;
 import mekhq.MekHQ;
@@ -92,7 +93,7 @@ public final class CampaignVerifier {
             if (reloaded == null) {
                 return new TranslationReport.VerificationSummary(
                       true, false, "RESULT=FAILED", 0, 0, null, null,
-                      "CampaignFactory.createCampaign returned null");
+                      Messages.getString("CampaignVerifier.campaignfactoryCreatecampaignReturnedNull"));
             }
 
             reloaded.restore();
@@ -101,36 +102,39 @@ public final class CampaignVerifier {
             List<String> mismatches = new ArrayList<>();
             String actualName = reloaded.getPlayerForce().getName();
             if (!Objects.equals(expectedCompanyName, actualName)) {
-                mismatches.add("company name mismatch: expected '" + expectedCompanyName
-                      + "', got '" + actualName + "'");
+                mismatches.add(Messages.getString("CampaignVerifier.companyNameMismatchExpectedGot",
+                      expectedCompanyName, actualName));
             }
 
             LocalDate actualDate = reloaded.getLocalDate();
             if (!Objects.equals(expectedDate, actualDate)) {
-                mismatches.add("date mismatch: expected " + expectedDate + ", got " + actualDate);
+                mismatches.add(Messages.getString("CampaignVerifier.dateMismatchExpectedGot",
+                      expectedDate, actualDate));
             }
 
             String actualSystemId = (reloaded.getCurrentSystem() != null)
                   ? reloaded.getCurrentSystem().getId() : null;
             if (!Objects.equals(expectedSystemId, actualSystemId)) {
-                mismatches.add("system mismatch: expected '" + expectedSystemId
-                      + "', got '" + actualSystemId + "'");
+                mismatches.add(Messages.getString("CampaignVerifier.systemMismatchExpectedGot",
+                      expectedSystemId, actualSystemId));
             }
 
             long actualFunds = reloaded.getPlayerForce().getFunds().getAmount().longValue();
             if (actualFunds != expectedFunds) {
-                mismatches.add("funds mismatch: expected " + expectedFunds + ", got " + actualFunds);
+                mismatches.add(Messages.getString("CampaignVerifier.fundsMismatchExpectedGot",
+                      expectedFunds, actualFunds));
             }
 
             int actualUnits = reloaded.getUnits().size();
             if (actualUnits != expectedUnitCount) {
-                mismatches.add("unit count mismatch: expected " + expectedUnitCount + ", got " + actualUnits);
+                mismatches.add(Messages.getString("CampaignVerifier.unitCountMismatchExpectedGot",
+                      expectedUnitCount, actualUnits));
             }
 
             int actualPersonnel = reloaded.getPlayerForce().getHumanResources().getPersonnel().size();
             if (actualPersonnel != expectedPersonnelCount) {
-                mismatches.add("personnel count mismatch: expected " + expectedPersonnelCount
-                      + ", got " + actualPersonnel);
+                mismatches.add(Messages.getString("CampaignVerifier.personnelCountMismatchExpectedGot",
+                      expectedPersonnelCount, actualPersonnel));
             }
 
             int nullEntities = 0;
@@ -140,7 +144,7 @@ public final class CampaignVerifier {
                 }
             }
             if (nullEntities > 0) {
-                mismatches.add(nullEntities + " reloaded unit(s) had null Entity");
+                mismatches.add(Messages.getString("CampaignVerifier.reloadedUnitSHadNullEntity", nullEntities));
             }
 
             String reloadedFundsStr = reloaded.getPlayerForce().getFunds().toAmountAndSymbolString();

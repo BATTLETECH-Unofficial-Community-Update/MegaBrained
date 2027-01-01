@@ -49,6 +49,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 import io.github.megabrained.converter.HbsToMekHqCli;
+import io.github.megabrained.converter.Messages;
 import jakarta.annotation.Nullable;
 
 /**
@@ -93,15 +94,15 @@ public final class ConverterProcessLauncher {
      */
     public static @Nullable String validateMekHqDir(@Nullable Path mekhqDir) {
         if ((mekhqDir == null) || !Files.isDirectory(mekhqDir)) {
-            return "MekHQ folder does not exist.";
+            return Messages.getString("ConverterProcessLauncher.mekhqFolderDoesNotExist");
         }
         for (String requiredJar : List.of("MekHQ.jar", "MegaMek.jar", "MegaMekLab.jar")) {
             if (!Files.isRegularFile(mekhqDir.resolve(requiredJar))) {
-                return "Missing " + requiredJar + " in " + mekhqDir;
+                return Messages.getString("ConverterProcessLauncher.missingIn", requiredJar, mekhqDir);
             }
         }
         if (!Files.isDirectory(mekhqDir.resolve("data"))) {
-            return "Missing data/ folder in " + mekhqDir;
+            return Messages.getString("ConverterProcessLauncher.missingDataFolderIn", mekhqDir);
         }
         return null;
     }

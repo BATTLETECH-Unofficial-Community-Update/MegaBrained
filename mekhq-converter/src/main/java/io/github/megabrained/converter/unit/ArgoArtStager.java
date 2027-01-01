@@ -49,6 +49,7 @@ import java.util.Locale;
 import java.util.Objects;
 import javax.imageio.ImageIO;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.model.ShipInfo;
 import jakarta.annotation.Nullable;
 import megamek.logging.MMLogger;
@@ -124,11 +125,11 @@ public final class ArgoArtStager {
                         writeSpriteAndMekset(formatted, externalUserDir);
                     }
                     spriteStaged = true;
-                    notes.add("Staged 84x72 retail Argo hex sprite (dropships/argo.png + localclient_mekset.txt)");
+                    notes.add(Messages.getString("ArgoArtStager.staged84x72RetailArgoHexSprite"));
                 }
             } catch (IOException ex) {
                 LOGGER.warn("Failed to stage Argo sprite from {}: {}", spriteSource, ex.getMessage());
-                notes.add("Argo sprite staging failed: " + ex.getMessage());
+                notes.add(Messages.getString("ArgoArtStager.argoSpriteStagingFailed", ex.getMessage()));
             }
         }
 
@@ -140,16 +141,15 @@ public final class ArgoArtStager {
                     copyFluffImage(fluffSource, externalUserDir);
                 }
                 fluffStaged = true;
-                notes.add("Staged retail Argo fluff art (fluff/DropShip/Argo.png)");
+                notes.add(Messages.getString("ArgoArtStager.stagedRetailArgoFluffArtFluff"));
             } catch (IOException ex) {
                 LOGGER.warn("Failed to stage Argo fluff image from {}: {}", fluffSource, ex.getMessage());
-                notes.add("Argo fluff staging failed: " + ex.getMessage());
+                notes.add(Messages.getString("ArgoArtStager.argoFluffStagingFailed", ex.getMessage()));
             }
         }
 
         if (!spriteStaged && !fluffStaged) {
-            notes.add("No exported ship artwork beside hbs-export.json; re-export with updated MegaBrained mod "
-                  + "to include retail Argo sprite & fluff art");
+            notes.add(Messages.getString("ArgoArtStager.noExportedShipArtworkBesideHbs"));
         }
 
         return new ArtStageResult(spriteStaged, fluffStaged, List.copyOf(notes));

@@ -77,8 +77,9 @@ class PortraitStagerTest {
         assertEquals("markhams-marauders/", person.getPortrait().getCategory());
         assertEquals("pilot_cmdr_01.png", person.getPortrait().getFilename());
 
-        assertTrue(Files.isRegularFile(outUserData.resolve("data/images/portraits/markhams-marauders/pilot_cmdr_01.png")));
-        assertTrue(Files.isRegularFile(extUserDir.resolve("data/images/portraits/markhams-marauders/pilot_cmdr_01.png")));
+        String installedPortrait = "data/images/portraits/markhams-marauders/pilot_cmdr_01.png";
+        assertTrue(Files.isRegularFile(outUserData.resolve(installedPortrait)));
+        assertTrue(Files.isRegularFile(extUserDir.resolve(installedPortrait)));
         assertEquals(1, report.getPortraits().size());
         assertEquals("staged", report.getPortraits().getFirst().status());
     }

@@ -7,9 +7,9 @@ Converts an HBS BattleTech `hbs-export/v1` campaign snapshot (`hbs-export.json` 
 - **Desktop Swing GUI & Headless CLI:** Running with no arguments (or `--gui`) opens the FlatLaf Swing GUI with file pickers, MekHQ install validation, persistent preferences, background execution, and an embedded Translation Report viewer. Passing CLI flags (`--input`, `--mekhq`, `--out`, etc.) runs headlessly.
 - **Native MekHQ `0.51.01` APIs:** Constructs a real `mekhq.campaign.Campaign` object (`CampaignFactory`, `PlayerForce`, `Formation`, `Finances`, `FactionStandings`, `Systems`, `Factions`, `MekSummaryCache`, `MekFileParser`, `Campaign.writeToXML`).
 - **MekHQ Generator Fill-In:** Uses MekHQ's built-in `MultiCrewAssembler` and `SupportPersonnelGenerator` to populate DropShip vessel crews, uncrewed/partially-crewed multi-crew vehicles, shortfall technicians/doctors/administrators, astech/medic pools, and unit maintenance tech assignments without overwriting HBS-imported personnel (toggleable via GUI checkbox or `--no-fill-support-staff`).
-- **Custom Refit `.mtf` Generation & Validation:** Converts HBS 5x armor values to tabletop scale, maps weapons/ammo/heat sinks/jump jets via `maps/equipment.json`, writes `<out>/userdata/data/mekfiles/*.mtf`, validates via MegaMek's `MekFileParser`, and falls back cleanly to stock on failure with full reporting.
-- **Data-Driven Mapping Tables:** All mappings live under `src/main/resources/maps/*.json` (`skills.json`, `abilities.json`, `factions.json`, `units.json`, `equipment.json`, `systems.json`) and can be selectively overridden with `--maps-dir`.
-- **Headless Reload Verification:** Re-loads the written `.cpnx.gz` via `CampaignFactory` by default (`--no-verify` to skip) and writes `translation-report.md` and `translation-report.json`.
+- **Custom Refit `.mtf` Generation & Validation:** Converts HBS 5x armor values to tabletop scale, maps weapons/ammo/heat sinks/jump jets via `maps/equipment.json`, writes `<out>/userdata/data/mekfiles/*.mtf`, validates via MegaMek's `MekFileParser`, and falls back cleanly to stock on failure with full reporting. Each refit keeps the stock Mek's legs, tech base, engine, structure, armor type, cockpit and gyro, and the report names any refit that is over its tabletop weight.
+- **Data-Driven Mapping Tables:** All mappings live under `src/main/resources/maps/*.json` (`skills.json`, `abilities.json`, `factions.json`, `units.json`, `equipment.json`, `systems.json`) and can be selectively overridden with `--maps-dir`. An override file needs only the entries you want to change.
+- **Headless Reload Verification:** Re-loads the written `.cpnx.gz` via `CampaignFactory` by default (`--no-verify` to skip, which ends in `RESULT=UNVERIFIED`) and writes `translation-report.md` and `translation-report.json`.
 
 ## Requirements
 
@@ -51,6 +51,8 @@ java -Xmx2g `
   --mekhq <mekhq-dir> `
   --out build\smoke-out
 ```
+
+Converting a company again never replaces an earlier save: the next ones are named `<company>-2.cpnx.gz`, `<company>-3.cpnx.gz` and so on.
 
 When invoked from outside the MekHQ installation folder, the CLI automatically runs the conversion step with working directory set to `--mekhq` so MekHQ's relative `data/` paths always resolve cleanly.
 

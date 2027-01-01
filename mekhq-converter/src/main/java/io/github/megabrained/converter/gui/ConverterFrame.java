@@ -81,6 +81,7 @@ import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
 import io.github.megabrained.converter.CliArgs;
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.campaign.ConversionOptions;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
 import jakarta.annotation.Nullable;
@@ -108,18 +109,18 @@ public final class ConverterFrame extends JFrame {
     private final JLabel mekhqStatusLabel = new JLabel(" ");
     private final JLabel userDirStatusLabel = new JLabel(" ");
     private final JCheckBox fillSupportCheckbox = new JCheckBox(
-          "Generate missing support staff & ship crew (MekHQ generator)", true);
+          Messages.getString("ConverterFrame.generateMissingSupportStaffShipCrew"), true);
     private final JCheckBox verifyCheckbox = new JCheckBox(
-          "Verify generated campaign via MekHQ reload", true);
+          Messages.getString("ConverterFrame.verifyGeneratedCampaignViaMekhqReload"), true);
     private final JCheckBox includeDeceasedCheckbox = new JCheckBox(
-          "Include deceased (graveyard) pilots", false);
+          Messages.getString("ConverterFrame.includeDeceasedGraveyardPilots"), false);
 
-    private final JButton convertButton = new JButton("Convert Campaign");
-    private final JButton openOutputButton = new JButton("Open Output Folder");
-    private final JButton openReportButton = new JButton("Open Translation Report");
+    private final JButton convertButton = new JButton(Messages.getString("ConverterFrame.convertCampaign"));
+    private final JButton openOutputButton = new JButton(Messages.getString("ConverterFrame.openOutputFolder"));
+    private final JButton openReportButton = new JButton(Messages.getString("ConverterFrame.openTranslationReport"));
     private final JProgressBar progressBar = new JProgressBar();
     private final JLabel bannerLabel = new JLabel(
-          "Ready. Choose an HBS export file and MekHQ folder (hover any field or option for help).");
+          Messages.getString("ConverterFrame.readyChooseAnHbsExportFile"));
 
     private final JTabbedPane outputTabs = new JTabbedPane();
     private final JTextArea reportArea = new JTextArea();
@@ -141,7 +142,7 @@ public final class ConverterFrame extends JFrame {
      * @param preferences persistence helper for last-used paths
      */
     public ConverterFrame(CliArgs initialArgs, ConverterPreferences preferences) {
-        super("MegaBrained — HBS BattleTech to MekHQ Converter");
+        super(Messages.getString("ConverterFrame.megabrainedHbsBattletechToMekhqConverter"));
         this.preferences = preferences;
 
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
@@ -171,13 +172,13 @@ public final class ConverterFrame extends JFrame {
         reportArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         reportArea.setLineWrap(true);
         reportArea.setWrapStyleWord(true);
-        reportArea.setText("Run a conversion to view the generated translation report here.");
+        reportArea.setText(Messages.getString("ConverterFrame.runAConversionToViewThe"));
 
         logArea.setEditable(false);
         logArea.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
 
-        outputTabs.addTab("Translation Report", new JScrollPane(reportArea));
-        outputTabs.addTab("Conversion Log", new JScrollPane(logArea));
+        outputTabs.addTab(Messages.getString("ConverterFrame.translationReport"), new JScrollPane(reportArea));
+        outputTabs.addTab(Messages.getString("ConverterFrame.conversionLog"), new JScrollPane(logArea));
         outputTabs.setToolTipTextAt(0, ConverterTooltips.TAB_REPORT);
         outputTabs.setToolTipTextAt(1, ConverterTooltips.TAB_LOG);
 
@@ -188,7 +189,7 @@ public final class ConverterFrame extends JFrame {
 
     private JPanel buildFormPanel() {
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createTitledBorder("Conversion Settings"));
+        form.setBorder(BorderFactory.createTitledBorder(Messages.getString("ConverterFrame.conversionSettings")));
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(4, 6, 4, 6);
@@ -196,10 +197,10 @@ public final class ConverterFrame extends JFrame {
         gbc.anchor = GridBagConstraints.WEST;
 
         int row = 0;
-        addFileRow(form, gbc, row++, "HBS Export (hbs-export.json):", inputField,
+        addFileRow(form, gbc, row++, Messages.getString("ConverterFrame.hbsExportHbsExportJson"), inputField,
               ConverterTooltips.INPUT_EXPORT, this::browseExportFile);
 
-        addFileRow(form, gbc, row++, "MekHQ Install Folder:", mekhqField,
+        addFileRow(form, gbc, row++, Messages.getString("ConverterFrame.mekhqInstallFolder"), mekhqField,
               ConverterTooltips.MEKHQ_INSTALL, () -> browseDirectory(mekhqField));
 
         gbc.gridx = 1;
@@ -211,10 +212,10 @@ public final class ConverterFrame extends JFrame {
         form.add(mekhqStatusLabel, gbc);
         gbc.gridwidth = 1;
 
-        addFileRow(form, gbc, row++, "Output Folder:", outputField,
+        addFileRow(form, gbc, row++, Messages.getString("ConverterFrame.outputFolder"), outputField,
               ConverterTooltips.OUTPUT_DIR, () -> browseDirectory(outputField));
 
-        addFileRow(form, gbc, row++, "MegaMek User Data (Optional):", userDirField,
+        addFileRow(form, gbc, row++, Messages.getString("ConverterFrame.megamekUserDataOptional"), userDirField,
               ConverterTooltips.MEGAMEK_USER_DATA, () -> browseDirectory(userDirField));
 
         gbc.gridx = 1;
@@ -226,7 +227,7 @@ public final class ConverterFrame extends JFrame {
         form.add(userDirStatusLabel, gbc);
         gbc.gridwidth = 1;
 
-        addFileRow(form, gbc, row++, "Custom Mapping Tables (Optional):", mapsDirField,
+        addFileRow(form, gbc, row++, Messages.getString("ConverterFrame.customMappingTablesOptional"), mapsDirField,
               ConverterTooltips.CUSTOM_MAPPING_TABLES, () -> browseDirectory(mapsDirField));
 
         fillSupportCheckbox.setToolTipText(ConverterTooltips.FILL_SUPPORT_STAFF);
@@ -271,7 +272,7 @@ public final class ConverterFrame extends JFrame {
 
         gbc.gridx = 2;
         gbc.weightx = 0.0;
-        JButton browse = new JButton("Browse...");
+        JButton browse = new JButton(Messages.getString("ConverterFrame.browse"));
         browse.setToolTipText(tooltipHtml);
         browse.addActionListener(e -> onBrowse.run());
         panel.add(browse, gbc);
@@ -466,19 +467,19 @@ public final class ConverterFrame extends JFrame {
     private @Nullable Path refreshMekHqStatus() {
         String raw = mekhqField.getText().trim();
         if (raw.isEmpty()) {
-            mekhqStatusLabel.setText("Choose the folder containing MekHQ.jar, MegaMek.jar, and data/.");
+            mekhqStatusLabel.setText(Messages.getString("ConverterFrame.chooseTheFolderContainingMekhqJar"));
             mekhqStatusLabel.setForeground(COLOR_WARN);
             return null;
         }
         Path parsedPath = ConverterFormValidator.parseUserPath(raw);
         if (parsedPath == null) {
-            mekhqStatusLabel.setText("Invalid path syntax.");
+            mekhqStatusLabel.setText(Messages.getString("ConverterFrame.invalidPathSyntax"));
             mekhqStatusLabel.setForeground(COLOR_ERROR);
             return null;
         }
         String err = ConverterProcessLauncher.validateMekHqDir(parsedPath);
         if (err == null) {
-            mekhqStatusLabel.setText("Valid MekHQ installation (MekHQ.jar & MegaMek.jar found).");
+            mekhqStatusLabel.setText(Messages.getString("ConverterFrame.validMekhqInstallationMekhqJarMegamek"));
             mekhqStatusLabel.setForeground(COLOR_OK);
             return parsedPath;
         } else {
@@ -494,11 +495,11 @@ public final class ConverterFrame extends JFrame {
 
         if (raw.isEmpty()) {
             if (configured != null) {
-                userDirStatusLabel.setText("MekHQ clientsettings.xml uses " + configured
-                      + " (cleared — files will be staged in <Output>/userdata/ only).");
+                userDirStatusLabel.setText(Messages.getString("ConverterFrame.mekhqClientsettingsXmlUsesClearedFiles",
+                      configured));
             } else {
                 userDirStatusLabel.setText(
-                      "No User Files Directory configured in MekHQ clientsettings.xml — files stage in <Output>/userdata/.");
+                      Messages.getString("ConverterFrame.noUserFilesDirectoryConfiguredIn"));
             }
             userDirStatusLabel.setForeground(mutedLabelColor());
             return;
@@ -506,26 +507,26 @@ public final class ConverterFrame extends JFrame {
 
         Path parsed = ConverterFormValidator.parseUserPath(raw);
         if (parsed == null) {
-            userDirStatusLabel.setText("Invalid MegaMek User Data path syntax.");
+            userDirStatusLabel.setText(Messages.getString("ConverterFrame.invalidMegamekUserDataPathSyntax"));
             userDirStatusLabel.setForeground(COLOR_ERROR);
             return;
         }
         if (Files.exists(parsed) && !Files.isDirectory(parsed)) {
-            userDirStatusLabel.setText("Path exists and is not a folder.");
+            userDirStatusLabel.setText(Messages.getString("ConverterFrame.pathExistsAndIsNotA"));
             userDirStatusLabel.setForeground(COLOR_ERROR);
             return;
         }
         if ((configured != null) && parsed.equals(configured)) {
             userDirStatusLabel.setText(
-                  "Detected from MekHQ clientsettings.xml (UserDir) — portraits, custom units & fluff auto-install here.");
+                  Messages.getString("ConverterFrame.detectedFromMekhqClientsettingsXmlUserdir"));
             userDirStatusLabel.setForeground(COLOR_OK);
         } else if (configured != null) {
             userDirStatusLabel.setText(
-                  "Using selected folder (MekHQ clientsettings.xml is currently set to: " + configured + ").");
+                  Messages.getString("ConverterFrame.usingSelectedFolderMekhqClientsettingsXml", configured));
             userDirStatusLabel.setForeground(COLOR_WARN);
         } else {
             userDirStatusLabel.setText(
-                  "Custom folder set (MekHQ clientsettings.xml has no UserDir yet — point Client Settings here in MekHQ).");
+                  Messages.getString("ConverterFrame.customFolderSetMekhqClientsettingsXml"));
             userDirStatusLabel.setForeground(COLOR_WARN);
         }
     }
@@ -538,7 +539,8 @@ public final class ConverterFrame extends JFrame {
     private void browseExportFile() {
         JFileChooser chooser = createChooser(inputField.getText());
         chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
-        chooser.setFileFilter(new FileNameExtensionFilter("HBS Export JSON (*.json)", "json"));
+        chooser.setFileFilter(new FileNameExtensionFilter(
+              Messages.getString("ConverterFrame.hbsExportJsonJson"), "json"));
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File selected = chooser.getSelectedFile();
             inputField.setText(selected.getAbsolutePath());
@@ -596,9 +598,10 @@ public final class ConverterFrame extends JFrame {
 
         if (!validation.valid() || (validation.options() == null)) {
             String message = String.join("\n", validation.errors());
-            bannerLabel.setText("Fix validation errors before converting.");
+            bannerLabel.setText(Messages.getString("ConverterFrame.fixValidationErrorsBeforeConverting"));
             bannerLabel.setForeground(COLOR_ERROR);
-            JOptionPane.showMessageDialog(this, message, "Validation Error", JOptionPane.WARNING_MESSAGE);
+            JOptionPane.showMessageDialog(
+                  this, message, Messages.getString("ConverterFrame.validationError"), JOptionPane.WARNING_MESSAGE);
             return;
         }
 
@@ -610,10 +613,11 @@ public final class ConverterFrame extends JFrame {
         openReportButton.setEnabled(false);
         progressBar.setVisible(true);
         progressBar.setIndeterminate(true);
-        bannerLabel.setText("Converting campaign using MekHQ " + options.mekhqDir().getFileName() + "...");
+        bannerLabel.setText(Messages.getString("ConverterFrame.convertingCampaignUsingMekhq",
+              options.mekhqDir().getFileName()));
         bannerLabel.setForeground(COLOR_WARN);
         logArea.setText("");
-        reportArea.setText("Conversion in progress...");
+        reportArea.setText(Messages.getString("ConverterFrame.conversionInProgress"));
         outputTabs.setSelectedIndex(1);
 
         new ConversionWorker(options).execute();
@@ -625,8 +629,8 @@ public final class ConverterFrame extends JFrame {
         }
         if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
             JOptionPane.showMessageDialog(this,
-                  "Desktop open is not supported on this platform.\nPath: " + target,
-                  "Path Location",
+                  Messages.getString("ConverterFrame.desktopOpenIsNotSupportedOn", target),
+                  Messages.getString("ConverterFrame.pathLocation"),
                   JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -635,8 +639,8 @@ public final class ConverterFrame extends JFrame {
         } catch (IOException ex) {
             LOGGER.log(Level.WARNING, "Unable to open path in desktop shell: " + target, ex);
             JOptionPane.showMessageDialog(this,
-                  "Could not open: " + target + "\n" + ex.getMessage(),
-                  "Open Failed",
+                  Messages.getString("ConverterFrame.couldNotOpen", target, ex.getMessage()),
+                  Messages.getString("ConverterFrame.openFailed"),
                   JOptionPane.ERROR_MESSAGE);
         }
     }
@@ -683,7 +687,8 @@ public final class ConverterFrame extends JFrame {
                 Files.deleteIfExists(reportFile);
 
                 ProcessBuilder pb = ConverterProcessLauncher.buildChildProcess(options);
-                publish("Launching conversion in working directory: " + options.mekhqDir());
+                publish(Messages.getString("ConverterFrame.launchingConversionInWorkingDirectory",
+                      options.mekhqDir()));
                 Process process = pb.start();
                 activeProcess = process;
                 try {
@@ -704,7 +709,7 @@ public final class ConverterFrame extends JFrame {
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 LOGGER.log(Level.WARNING, "Background conversion worker was interrupted", ex);
-                return new WorkerOutcome(1, null, "Conversion interrupted.");
+                return new WorkerOutcome(1, null, Messages.getString("ConverterFrame.conversionInterrupted"));
             } catch (IOException ex) {
                 LOGGER.log(Level.SEVERE, "Background conversion worker failed", ex);
                 return new WorkerOutcome(1, null, ex.getClass().getSimpleName() + ": " + ex.getMessage());
@@ -740,15 +745,18 @@ public final class ConverterFrame extends JFrame {
                     reportArea.setCaretPosition(0);
                     outputTabs.setSelectedIndex(0);
                 } else if (outcome.errorMessage() != null) {
-                    reportArea.setText("Conversion failed: " + outcome.errorMessage());
+                    reportArea.setText(Messages.getString("ConverterFrame.conversionFailed", outcome.errorMessage()));
                 }
 
                 if (outcome.exitCode() == 0) {
-                    String result = options.verify() ? "Conversion succeeded and verified" : "Conversion finished, not verified";
+                    String result = options.verify()
+                          ? Messages.getString("ConverterFrame.conversionSucceededAndVerified")
+                          : Messages.getString("ConverterFrame.conversionFinishedNotVerified");
                     boolean hasWarnings = (outcome.reportMarkdown() != null)
-                          && outcome.reportMarkdown().contains("## Warnings & Unmapped Items");
+                          && outcome.reportMarkdown().contains(Messages.getString("TranslationReport.warningsHeading"));
                     if (hasWarnings) {
-                        bannerLabel.setText(result + ", with warnings. Review the report below.");
+                        bannerLabel.setText(
+                              Messages.getString("ConverterFrame.withWarningsReviewTheReportBelow", result));
                         bannerLabel.setForeground(COLOR_WARN);
                     } else {
                         bannerLabel.setText(result + ".");
@@ -756,13 +764,14 @@ public final class ConverterFrame extends JFrame {
                     }
                 } else {
                     String err = (outcome.errorMessage() != null)
-                          ? outcome.errorMessage() : ("Converter exited with code " + outcome.exitCode());
-                    bannerLabel.setText("Conversion failed: " + err);
+                          ? outcome.errorMessage()
+                          : Messages.getString("ConverterFrame.converterExitedWithCode", outcome.exitCode());
+                    bannerLabel.setText(Messages.getString("ConverterFrame.conversionFailed", err));
                     bannerLabel.setForeground(COLOR_ERROR);
                 }
             } catch (InterruptedException | ExecutionException ex) {
                 LOGGER.log(Level.SEVERE, "Failed to retrieve conversion worker outcome", ex);
-                bannerLabel.setText("Conversion failed: " + ex.getMessage());
+                bannerLabel.setText(Messages.getString("ConverterFrame.conversionFailed", ex.getMessage()));
                 bannerLabel.setForeground(COLOR_ERROR);
             }
         }

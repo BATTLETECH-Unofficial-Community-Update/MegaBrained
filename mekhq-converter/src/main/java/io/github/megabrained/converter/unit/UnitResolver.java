@@ -280,7 +280,7 @@ public final class UnitResolver {
     private static String extractRawVariant(String parsedDef, String parsedChassis) {
         String src = !parsedDef.isEmpty() ? parsedDef : parsedChassis;
         int idx = src.indexOf('_');
-        if ((idx > 0) && (idx < src.length() - 1)) {
+        if ((idx > 0) && (idx < (src.length() - 1))) {
             return src.substring(idx + 1);
         }
         return "";
@@ -291,7 +291,7 @@ public final class UnitResolver {
             return "";
         }
         int lastDash = rawVariant.lastIndexOf('-');
-        if ((lastDash > 0) && (lastDash < rawVariant.length() - 1)) {
+        if ((lastDash > 0) && (lastDash < (rawVariant.length() - 1))) {
             return TextHelper.normalize(rawVariant.substring(lastDash + 1));
         }
         return "";

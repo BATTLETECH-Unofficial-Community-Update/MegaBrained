@@ -52,6 +52,7 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.mapping.MappingTables;
 import io.github.megabrained.converter.model.UnitInfo;
@@ -73,9 +74,9 @@ import megamek.logging.MMLogger;
 /**
  * Generates and parser-validates MegaMek {@code .mtf} files for refitted or custom HBS BattleMeks.
  *
- * <p>The file starts as MegaMek's own {@link Mek#getMtf()} text for the stock Mek, so its leg layout, tech base, engine,
- * structure, armor type, cockpit, gyro and quirks carry over. Only what the player can change in HBS is replaced: armor
- * points, heat sinks, jump jets, and the weapons and equipment in the critical slots.</p>
+ * <p>The file starts as MegaMek's own {@link Mek#getMtf()} text for the stock Mek, so its leg layout, tech base,
+ * engine, structure, armor type, cockpit, gyro and quirks carry over. Only what the player can change in HBS is
+ * replaced: armor points, heat sinks, jump jets, and the weapons and equipment in the critical slots.</p>
  */
 public final class CustomMtfBuilder {
     private static final MMLogger LOGGER = MMLogger.create(CustomMtfBuilder.class);
@@ -164,14 +165,15 @@ public final class CustomMtfBuilder {
 
         for (UnitInfo.InventoryItem item : unit.inventory()) {
             if (isIgnoredUpgrade(item.componentDefId())) {
-                notes.add("Skipped HBS upgrade '" + item.componentDefId() + "' (no direct tabletop slot)");
+                notes.add(Messages.getString("CustomMtfBuilder.skippedHbsUpgradeNoDirectTabletop",
+                      item.componentDefId()));
                 continue;
             }
 
             String equipmentName = resolveEquipmentName(item, dominantLrmAmmo, dominantSrmAmmo);
             if (equipmentName == null) {
-                return BuildResult.failure("Unmapped equipment '" + item.componentDefId() + "' ("
-                      + item.componentDefType() + ") in " + item.mountedLocation(), notes);
+                return BuildResult.failure(Messages.getString("CustomMtfBuilder.unmappedEquipmentIn",
+                      item.componentDefId(), item.componentDefType(), item.mountedLocation()), notes);
             }
             boolean isHeatSink = "HeatSink".equalsIgnoreCase(item.componentDefType())
                   || SINGLE_HEAT_SINK.equalsIgnoreCase(equipmentName)
@@ -185,20 +187,21 @@ public final class CustomMtfBuilder {
 
             EquipmentType equipment = EquipmentType.get(equipmentName);
             if (equipment == null) {
-                return BuildResult.failure("MegaMek has no equipment named '" + equipmentName + "' (from '"
-                      + item.componentDefId() + "')", notes);
+                return BuildResult.failure(Messages.getString("CustomMtfBuilder.megamekHasNoEquipmentNamedFrom",
+                      equipmentName, item.componentDefId()), notes);
             }
             int location = mapHbsLocation(item.mountedLocation());
             if (location < 0) {
-                return BuildResult.failure("Unknown HBS mounted location '" + item.mountedLocation() + "'", notes);
+                return BuildResult.failure(Messages.getString("CustomMtfBuilder.unknownHbsMountedLocation",
+                      item.mountedLocation()), notes);
             }
 
             int slotsNeeded = Math.max(1, equipment.getNumCriticalSlots(base));
             boolean placed = placeInLocation(base, slotsByLoc, location, equipmentName, slotsNeeded)
                   || (isHeatSink && placeAnywhere(base, slotsByLoc, equipmentName, slotsNeeded));
             if (!placed) {
-                return BuildResult.failure("No room for '" + equipmentName + "' (" + slotsNeeded + " slots) in "
-                      + base.getLocationName(location), notes);
+                return BuildResult.failure(Messages.getString("CustomMtfBuilder.noRoomForSlotsIn",
+                      equipmentName, slotsNeeded, base.getLocationName(location)), notes);
             }
             if (equipment instanceof WeaponType) {
                 weaponLines.add(equipment.getName() + ", " + base.getLocationName(location));
@@ -214,13 +217,13 @@ public final class CustomMtfBuilder {
         int heatSinkSlots = EquipmentType.get(heatSinkName).getNumCriticalSlots(base);
         for (int i = engineHeatSinks; i < ENGINE_BASE_HEATSINKS; i++) {
             if (!placeAnywhere(base, slotsByLoc, heatSinkName, heatSinkSlots)) {
-                return BuildResult.failure("No room for the heat sinks that don't fit in the engine", notes);
+                return BuildResult.failure(Messages.getString("CustomMtfBuilder.noRoomForTheHeatSinks"), notes);
             }
         }
 
         boolean keepsStockMaterials = placeStructureAndArmorSlots(base, slotsByLoc);
         if (!keepsStockMaterials) {
-            warnings.add("No room for the stock structure or armor slots; built with standard structure and armor");
+            warnings.add(Messages.getString("CustomMtfBuilder.noRoomForTheStockStructure"));
         }
 
         Map<String, String> changedLines = new HashMap<>(armorLines(unit, base));
@@ -238,7 +241,7 @@ public final class CustomMtfBuilder {
             return writeAndValidate(unit, base, changedLines, rulesLevel, weaponLines, slotsByLoc,
                   outputUserDataDir, externalUserDir, notes, warnings);
         } catch (IOException ex) {
-            return BuildResult.failure("I/O error writing custom MTF: " + ex.getMessage(), notes);
+            return BuildResult.failure(Messages.getString("CustomMtfBuilder.writeFailed", ex.getMessage()), notes);
         }
     }
 
@@ -285,13 +288,14 @@ public final class CustomMtfBuilder {
         } catch (EntityLoadingException ex) {
             Files.delete(mtfPath);
             return BuildResult.failure(
-                  "MekFileParser rejected generated MTF '" + fileName + "': " + ex.getMessage(), notes);
+                  Messages.getString("CustomMtfBuilder.mekfileparserRejectedGeneratedMtf", fileName, ex.getMessage()),
+                  notes);
         }
 
         double weight = new TestMek(parsedMek, new TestXMLOption(), null).calculateWeight();
         if (weight > parsedMek.getWeight()) {
-            warnings.add(String.format(Locale.ROOT,
-                  "Weighs %.1f tons by tabletop rules, over its %.0f-ton limit", weight, parsedMek.getWeight()));
+            warnings.add(Messages.getString("CustomMtfBuilder.weighsTonsByTabletopRulesOver",
+                  weight, parsedMek.getWeight()));
         }
 
         if (externalMekfilesDir != null) {
@@ -631,7 +635,8 @@ public final class CustomMtfBuilder {
         int tonnage = resolveTonnage(unit);
         int walkMp = resolveWalkMp(unit);
         BipedMek mek = new BipedMek();
-        mek.setChassis(((unit.name() == null) || unit.name().isBlank()) ? "Custom Mek" : unit.name().trim());
+        mek.setChassis(((unit.name() == null) || unit.name().isBlank())
+              ? Messages.getString("CustomMtfBuilder.customMek") : unit.name().trim());
         mek.setModel("Custom");
         mek.setYear(Math.max(campaignYear, 3025));
         mek.setWeight(tonnage);

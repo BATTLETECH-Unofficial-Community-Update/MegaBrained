@@ -134,7 +134,7 @@ public record CliArgs(
                 case "--out", "-o" -> out = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
                 case "--user-dir" -> userDir = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
                 case "--maps-dir" -> mapsDir = Path.of(requireValue(args, ++i, arg)).toAbsolutePath().normalize();
-                default -> throw new IllegalArgumentException("Unknown argument: " + arg);
+                default -> throw new IllegalArgumentException(Messages.getString("CliArgs.unknownArgument", arg));
             }
         }
 
@@ -153,13 +153,13 @@ public record CliArgs(
         }
 
         if (input == null) {
-            throw new IllegalArgumentException("Missing required option --input <hbs-export.json>");
+            throw new IllegalArgumentException(Messages.getString("CliArgs.missingRequiredOptionInput"));
         }
         if (mekhq == null) {
-            throw new IllegalArgumentException("Missing required option --mekhq <mekhq-install-dir> (or MEKHQ_HOME)");
+            throw new IllegalArgumentException(Messages.getString("CliArgs.missingRequiredOptionMekhq"));
         }
         if (out == null) {
-            throw new IllegalArgumentException("Missing required option --out <output-dir>");
+            throw new IllegalArgumentException(Messages.getString("CliArgs.missingRequiredOptionOut"));
         }
 
         ConversionOptions options = new ConversionOptions(
@@ -174,42 +174,12 @@ public record CliArgs(
      * @return multi-line help text
      */
     public static String usageText() {
-        return """
-               MegaBrained HBS BattleTech to MekHQ Campaign Converter (hbs2mekhq)
-
-               Usage:
-                 Launch desktop GUI (default when invoked with no arguments or --gui):
-                   MegaBrainedConverter.exe [--gui]
-                   (or via Gradle: ./gradlew run -PmekhqDir=<mekhq-install-dir>)
-
-                 Run headless CLI conversion:
-                   java -cp "<hbs2mekhq.jar;MekHQ.jar>" io.github.megabrained.converter.HbsToMekHqCli \\
-                     --input <hbs-export.json> \\
-                     --mekhq <mekhq-install-dir> \\
-                     --out <output-dir> \\
-                     [--user-dir <megamek-user-dir>] \\
-                     [--maps-dir <custom-maps-dir>] \\
-                     [--include-deceased] \\
-                     [--no-fill-support-staff] \\
-                     [--no-verify]
-
-               Options:
-                 --gui                    Launch the Swing desktop GUI
-                 --input, -i <file>       Path to exported hbs-export.json
-                 --mekhq, -m <dir>        Path to MekHQ installation directory (defaults to MEKHQ_HOME)
-                 --out, -o <dir>          Output directory for .cpnx.gz, userdata/, and reports
-                 --user-dir <dir>         Optional MegaMek user data folder for auto-installing portraits and MTFs
-                 --maps-dir <dir>         Optional folder containing custom JSON mapping overrides
-                 --include-deceased       Import deceased (memorial wall) pilots as KIA personnel
-                 --no-fill-support-staff  Disable MekHQ generator fill-in for ship crew and company support staff
-                 --no-verify              Skip post-write headless CampaignFactory reload verification
-                 --help, -h               Show this help text
-               """;
+        return Messages.getString("CliArgs.usage");
     }
 
     private static String requireValue(String[] args, int index, String flag) {
         if ((index >= args.length) || args[index].startsWith("-")) {
-            throw new IllegalArgumentException("Option " + flag + " requires a value");
+            throw new IllegalArgumentException(Messages.getString("CliArgs.optionRequiresAValue", flag));
         }
         return args[index];
     }

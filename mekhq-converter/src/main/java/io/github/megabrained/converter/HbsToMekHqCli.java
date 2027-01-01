@@ -75,7 +75,7 @@ public final class HbsToMekHqCli {
         try {
             parsed = CliArgs.parse(args);
         } catch (IllegalArgumentException ex) {
-            System.err.println("Error: " + ex.getMessage());
+            System.err.println(Messages.getString("HbsToMekHqCli.error", ex.getMessage()));
             System.err.println();
             System.err.print(CliArgs.usageText());
             System.exit(2);
@@ -90,7 +90,7 @@ public final class HbsToMekHqCli {
 
         if (parsed.mode() == CliArgs.Mode.GUI) {
             if (GraphicsEnvironment.isHeadless()) {
-                System.err.println("Cannot launch GUI in a headless environment. Pass --input, --mekhq, and --out.");
+                System.err.println(Messages.getString("HbsToMekHqCli.cannotLaunchGuiInAHeadless"));
                 System.err.print(CliArgs.usageText());
                 System.exit(1);
                 return;
@@ -113,13 +113,13 @@ public final class HbsToMekHqCli {
     static int runCli(CliArgs parsed) {
         ConversionOptions options = parsed.options();
         if (options == null) {
-            System.err.println("Internal error: missing ConversionOptions for CLI mode.");
+            System.err.println(Messages.getString("HbsToMekHqCli.internalErrorMissingConversionoptionsForCli"));
             return 2;
         }
 
         String mekhqError = ConverterProcessLauncher.validateMekHqDir(options.mekhqDir());
         if (mekhqError != null) {
-            System.err.println("Invalid --mekhq directory: " + mekhqError);
+            System.err.println(Messages.getString("HbsToMekHqCli.invalidMekhqDirectory", mekhqError));
             System.out.println("RESULT=FAILED");
             return 2;
         }
@@ -133,16 +133,18 @@ public final class HbsToMekHqCli {
         }
 
         try {
-            System.out.println("MegaBrained hbs2mekhq converting: " + options.inputFile());
-            System.out.println("MekHQ directory: " + options.mekhqDir());
-            System.out.println("Output directory: " + options.outputDir());
+            System.out.println(Messages.getString("HbsToMekHqCli.megabrainedHbs2mekhqConverting",
+                  options.inputFile()));
+            System.out.println(Messages.getString("HbsToMekHqCli.mekhqDirectory", options.mekhqDir()));
+            System.out.println(Messages.getString("HbsToMekHqCli.outputDirectory", options.outputDir()));
 
             ConversionResult result = new CampaignBuilder().convert(options);
             printSummary(result);
             return result.verifiedOk() ? 0 : 1;
         } catch (Exception ex) {
             LOGGER.log(Level.SEVERE, "Campaign conversion failed", ex);
-            System.err.println("Conversion failed: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            System.err.println(Messages.getString("HbsToMekHqCli.conversionFailed",
+                  ex.getClass().getSimpleName(), ex.getMessage()));
             System.out.println("RESULT=FAILED");
             return 1;
         }
@@ -171,12 +173,12 @@ public final class HbsToMekHqCli {
             return process.waitFor();
         } catch (IOException ex) {
             LOGGER.log(Level.SEVERE, "Failed to launch MekHQ conversion subprocess", ex);
-            System.err.println("Failed to launch converter subprocess: " + ex.getMessage());
+            System.err.println(Messages.getString("HbsToMekHqCli.failedToLaunchConverterSubprocess", ex.getMessage()));
             System.out.println("RESULT=FAILED");
             return 1;
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            System.err.println("Conversion interrupted.");
+            System.err.println(Messages.getString("HbsToMekHqCli.conversionInterrupted"));
             System.out.println("RESULT=FAILED");
             return 1;
         }
@@ -184,20 +186,21 @@ public final class HbsToMekHqCli {
 
     private static void printSummary(ConversionResult result) {
         TranslationReport report = result.report();
-        System.out.println("Company: " + report.getCompanyName());
-        System.out.println("Campaign Save: " + result.campaignFile());
-        System.out.println("Units Imported: " + report.getUnits().size());
-        System.out.println("HBS Pilots Imported: " + report.getSkills().size());
+        System.out.println(Messages.getString("HbsToMekHqCli.company", report.getCompanyName()));
+        System.out.println(Messages.getString("HbsToMekHqCli.campaignSave", result.campaignFile()));
+        System.out.println(Messages.getString("HbsToMekHqCli.unitsImported", report.getUnits().size()));
+        System.out.println(Messages.getString("HbsToMekHqCli.hbsPilotsImported", report.getSkills().size()));
         if ((report.getGeneratedSupport() != null) && report.getGeneratedSupport().enabled()) {
-            System.out.println("MekHQ Generated Fill-In Personnel: " + report.getGeneratedSupport().persons().size()
-                  + " (Astech Pool +" + report.getGeneratedSupport().astechPoolAdded()
-                  + ", Medic Pool +" + report.getGeneratedSupport().medicPoolAdded() + ")");
+            System.out.println(Messages.getString("HbsToMekHqCli.mekhqGeneratedFillInPersonnelAstech",
+                  report.getGeneratedSupport().persons().size(), report.getGeneratedSupport().astechPoolAdded(),
+                  report.getGeneratedSupport().medicPoolAdded()));
         }
-        System.out.println("Warnings: " + report.getConverterWarnings().size());
-        System.out.println("Translation Report (MD): " + result.reportMarkdownFile());
-        System.out.println("Translation Report (JSON): " + result.reportJsonFile());
+        System.out.println(Messages.getString("HbsToMekHqCli.warnings", report.getConverterWarnings().size()));
+        System.out.println(Messages.getString("HbsToMekHqCli.translationReportMd", result.reportMarkdownFile()));
+        System.out.println(Messages.getString("HbsToMekHqCli.translationReportJson", result.reportJsonFile()));
         if (report.getVerification().error() != null) {
-            System.err.println("Verification Detail: " + report.getVerification().error());
+            System.err.println(Messages.getString("HbsToMekHqCli.verificationDetail",
+                  report.getVerification().error()));
         }
         System.out.println(report.getVerification().statusText());
     }

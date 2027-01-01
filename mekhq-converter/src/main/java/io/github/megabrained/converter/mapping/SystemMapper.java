@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.LocationInfo;
 import io.github.megabrained.converter.report.TranslationReport;
@@ -87,7 +88,7 @@ public final class SystemMapper {
                       match.getId(),
                       match.getName(date),
                       false,
-                      "Matched via '" + candidate + "'"));
+                      Messages.getString("SystemMapper.matchedVia", candidate)));
                 return match;
             }
         }
@@ -99,9 +100,8 @@ public final class SystemMapper {
                   () -> new IllegalStateException("MekHQ Systems registry is empty; cannot resolve starting location"));
         }
 
-        String warning = "Star system '" + location.currentSystemName()
-              + "' (id=" + location.currentSystemId()
-              + ") was not found in MekHQ planetary data; fell back to " + fallback.getName(date);
+        String warning = Messages.getString("SystemMapper.starSystemIdWasNotFound",
+              location.currentSystemName(), location.currentSystemId(), fallback.getName(date));
         report.addWarning(warning);
         report.setSystem(new TranslationReport.SystemDecision(
               location.currentSystemId(),

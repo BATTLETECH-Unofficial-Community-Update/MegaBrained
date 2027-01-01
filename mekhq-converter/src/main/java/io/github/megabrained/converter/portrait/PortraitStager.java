@@ -40,6 +40,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Objects;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.report.TranslationReport;
 import jakarta.annotation.Nullable;
@@ -89,10 +90,11 @@ public final class PortraitStager {
     public void stagePortrait(Person person, PilotInfo pilot, TranslationReport report) {
         PilotInfo.PortraitInfo portrait = pilot.portrait();
         if ((portrait == null) || (portrait.renderedFile() == null) || portrait.renderedFile().isBlank()) {
-            String note = (portrait == null)
-                  ? "No portrait block in export."
-                  : "Render status: " + portrait.renderStatus()
-                        + (portrait.renderError() != null ? " (" + portrait.renderError() + ")" : "");
+            String note = Messages.getString("PortraitStager.noPortraitBlockInExport");
+            if (portrait != null) {
+                String error = (portrait.renderError() == null) ? "" : (" (" + portrait.renderError() + ")");
+                note = Messages.getString("PortraitStager.renderStatus", portrait.renderStatus(), error);
+            }
             report.addPortrait(new TranslationReport.PortraitDecision(
                   pilot.callsign(), "unavailable", null, null, null, null, note));
             return;
@@ -100,7 +102,7 @@ public final class PortraitStager {
 
         Path source = resolvePortraitSource(portrait.renderedFile());
         if (!Files.isRegularFile(source)) {
-            String msg = "Exported portrait file missing on disk: " + source;
+            String msg = Messages.getString("PortraitStager.exportedPortraitFileMissingOnDisk", source);
             LOGGER.warn(msg);
             report.addWarning(msg);
             report.addPortrait(new TranslationReport.PortraitDecision(
@@ -118,13 +120,13 @@ public final class PortraitStager {
             Files.createDirectories(stagedDir);
             Files.copy(source, stagedFile, StandardCopyOption.REPLACE_EXISTING);
 
-            StringBuilder notes = new StringBuilder("Staged into output userdata");
+            StringBuilder notes = new StringBuilder(Messages.getString("PortraitStager.stagedIntoOutputUserdata"));
             if (externalUserDir != null) {
                 Path extDir = externalUserDir.resolve("data").resolve("images").resolve("portraits")
                       .resolve(campaignSlug);
                 Files.createDirectories(extDir);
                 Files.copy(source, extDir.resolve(safeFileName), StandardCopyOption.REPLACE_EXISTING);
-                notes.append(" and installed to --user-dir");
+                notes.append(Messages.getString("PortraitStager.andInstalledToUserDir"));
             }
 
             person.setPortrait(new Portrait(category, safeFileName));
@@ -137,7 +139,8 @@ public final class PortraitStager {
                   safeFileName,
                   notes.toString()));
         } catch (IOException ex) {
-            String msg = "Failed to copy portrait for " + pilot.callsign() + ": " + ex.getMessage();
+            String msg = Messages.getString("PortraitStager.failedToCopyPortraitFor",
+                  pilot.callsign(), ex.getMessage());
             LOGGER.error(msg, ex);
             report.addWarning(msg);
             report.addPortrait(new TranslationReport.PortraitDecision(

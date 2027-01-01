@@ -63,8 +63,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Rebuilds stock Meks as HBS refits with {@link CustomMtfBuilder} and checks that the Mek's own traits survive, and that
- * {@link DamageApplier} destroys the component HBS named.
+ * Rebuilds stock Meks as HBS refits with {@link CustomMtfBuilder} and checks that the Mek's own traits survive, and
+ * that {@link DamageApplier} destroys the component HBS named.
  */
 class RefitAndDamageTest {
     private static final UnitInfo.InventoryItem AUTOCANNON = item(

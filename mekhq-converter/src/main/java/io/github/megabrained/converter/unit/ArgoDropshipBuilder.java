@@ -44,6 +44,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.model.ShipInfo;
 import jakarta.annotation.Nullable;
 import megamek.common.loaders.EntityLoadingException;
@@ -123,9 +124,7 @@ public final class ArgoDropshipBuilder {
 
         List<String> notes = new ArrayList<>();
         ArgoSpec spec = deriveSpec(ship, activeMekCount, activeVehicleCount, activeBaCount, activePilotCount);
-        notes.add(String.format(Locale.ROOT,
-              "Argo spec: 57,000t Spheroid, SafeThrust=%d, SI=%d, MekBays=%d, VehBays=%d, BABays=%d, "
-                    + "SmallCraftBays=%d, PilotBerths=%d, MASH=%d",
+        notes.add(Messages.getString("ArgoDropshipBuilder.argoSpec57000tSpheroidSafethrust",
               spec.safeThrust, spec.structuralIntegrity, spec.mekBays, spec.vehicleBays, spec.baBays,
               SMALL_CRAFT_BAYS, spec.pilotBerths, spec.mashTheaters));
 
@@ -171,8 +170,7 @@ public final class ArgoDropshipBuilder {
             double remainingCargo = Math.floor((ARGO_TONNAGE - nonCargoWeight) * 2.0) / 2.0;
             if (remainingCargo < 0.0) {
                 return BuildResult.failure(
-                      String.format(Locale.ROOT,
-                            "Argo configuration exceeded 57,000t hull mass (non-cargo weight=%.1ft)", nonCargoWeight),
+                      Messages.getString("ArgoDropshipBuilder.argoConfigurationExceeded57000tHull", nonCargoWeight),
                       notes);
             }
 
@@ -191,8 +189,8 @@ public final class ArgoDropshipBuilder {
             if (!legal) {
                 Files.deleteIfExists(blkPath);
                 return BuildResult.failure(
-                      "TestSmallCraft rejected generated Argo BLK '" + fileName + "': "
-                            + verifyErrors.toString().trim(),
+                      Messages.getString("ArgoDropshipBuilder.testsmallcraftRejectedGeneratedArgoBlk",
+                      fileName, verifyErrors.toString().trim()),
                       notes);
             }
 
@@ -202,9 +200,7 @@ public final class ArgoDropshipBuilder {
                 Files.writeString(extMekfiles.resolve(fileName), finalBlk, StandardCharsets.UTF_8);
             }
 
-            notes.add(String.format(Locale.ROOT,
-                  "Validated via MekFileParser + TestSmallCraft (crew=%d, officers=%d, gunners=%d, "
-                        + "cargo=%.1ft, lifeboats=%d, escapePods=%d)",
+            notes.add(Messages.getString("ArgoDropshipBuilder.validatedViaMekfileparserTestsmallcraftCrewOfficers",
                   totalCrew, officers, gunners, remainingCargo, lifeBoats, escapePods));
             LOGGER.info("Generated and verified custom Argo DropShip BLK '{}' ({} crew, {} cargo tons)",
                   fileName, totalCrew, remainingCargo);

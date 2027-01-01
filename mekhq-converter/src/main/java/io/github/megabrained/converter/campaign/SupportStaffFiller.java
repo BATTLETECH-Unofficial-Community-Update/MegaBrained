@@ -39,6 +39,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.report.TranslationReport;
 import megamek.common.units.Entity;
 import megamek.common.units.Jumpship;
@@ -96,8 +97,8 @@ public final class SupportStaffFiller {
             generatedEntries.add(new TranslationReport.GeneratedPersonEntry(
                   person.getFullName(),
                   person.getPrimaryRole().name(),
-                  "Company Support",
-                  "MekHQ SupportPersonnelGenerator"));
+                  Messages.getString("SupportStaffFiller.companySupport"),
+                  Messages.getString("SupportStaffFiller.mekhqSupportpersonnelgenerator")));
         }
 
         // 3. Top up astech and medic pools to cover HBS-imported techs/doctors as well (SupportPersonnelGenerator
@@ -170,7 +171,7 @@ public final class SupportStaffFiller {
                           person.getFullName(),
                           person.getPrimaryRole().name(),
                           unit.getName(),
-                          "MekHQ MultiCrewAssembler"));
+                          Messages.getString("SupportStaffFiller.mekhqMulticrewassembler")));
                 }
                 totalCreated += crew.size();
             } else {
@@ -198,7 +199,8 @@ public final class SupportStaffFiller {
                 Person trooper = hr.newPerson(campaign, soldierRole);
                 unit.addPilotOrSoldier(trooper);
                 generatedEntries.add(new TranslationReport.GeneratedPersonEntry(
-                      trooper.getFullName(), soldierRole.name(), unit.getName(), "MekHQ Squad Fill"));
+                      trooper.getFullName(), soldierRole.name(), unit.getName(),
+                      Messages.getString("SupportStaffFiller.mekhqSquadFill")));
                 created++;
             }
             if (created > 0) {
@@ -217,7 +219,8 @@ public final class SupportStaffFiller {
             Person driver = hr.newPerson(campaign, driverRole);
             unit.addDriver(driver);
             generatedEntries.add(new TranslationReport.GeneratedPersonEntry(
-                  driver.getFullName(), driverRole.name(), unit.getName(), "MekHQ MultiCrew Seat Fill"));
+                  driver.getFullName(), driverRole.name(), unit.getName(),
+                  Messages.getString("SupportStaffFiller.mekhqMulticrewSeatFill")));
             created++;
         }
 
@@ -226,7 +229,8 @@ public final class SupportStaffFiller {
             Person gunner = hr.newPerson(campaign, gunnerRole);
             unit.addGunner(gunner);
             generatedEntries.add(new TranslationReport.GeneratedPersonEntry(
-                  gunner.getFullName(), gunnerRole.name(), unit.getName(), "MekHQ MultiCrew Seat Fill"));
+                  gunner.getFullName(), gunnerRole.name(), unit.getName(),
+                  Messages.getString("SupportStaffFiller.mekhqMulticrewSeatFill")));
             created++;
         }
 
@@ -239,7 +243,7 @@ public final class SupportStaffFiller {
                       crewMember.getFullName(),
                       PersonnelRole.VESSEL_CREW.name(),
                       unit.getName(),
-                      "MekHQ MultiCrew Seat Fill"));
+                      Messages.getString("SupportStaffFiller.mekhqMulticrewSeatFill")));
                 created++;
             }
         }
@@ -251,7 +255,7 @@ public final class SupportStaffFiller {
                   navigator.getFullName(),
                   PersonnelRole.VESSEL_NAVIGATOR.name(),
                   unit.getName(),
-                  "MekHQ MultiCrew Seat Fill"));
+                  Messages.getString("SupportStaffFiller.mekhqMulticrewSeatFill")));
             created++;
         }
 

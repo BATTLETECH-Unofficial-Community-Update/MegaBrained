@@ -191,7 +191,7 @@ public record MappingTables(
     public record SystemMapTable(Map<String, String> systems, @Nullable String fallbackSystemId) {
         public SystemMapTable {
             systems = (systems == null) ? Map.of() : Map.copyOf(systems);
-            fallbackSystemId = (fallbackSystemId == null || fallbackSystemId.isBlank())
+            fallbackSystemId = ((fallbackSystemId == null) || fallbackSystemId.isBlank())
                   ? "Galatea" : fallbackSystemId;
         }
     }

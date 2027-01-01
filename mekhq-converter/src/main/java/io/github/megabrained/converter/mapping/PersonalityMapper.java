@@ -44,6 +44,7 @@ import java.util.Random;
 import java.util.Set;
 import java.util.zip.CRC32;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.report.TranslationReport;
 import jakarta.annotation.Nullable;
@@ -336,32 +337,32 @@ public final class PersonalityMapper {
             int wealth = Math.clamp(2L, ATOWTraits.WEALTH.getMinimum(), ATOWTraits.WEALTH.getMaximum());
             person.setConnections(conn);
             person.setWealth(wealth);
-            notes.add("Noble (Connections=" + conn + ", Wealth=" + wealth + ")");
+            notes.add(Messages.getString("PersonalityMapper.nobleConnectionsWealth", conn, wealth));
         } else if (tags.contains("pilot_merchant")) {
             int conn = Math.clamp(1L, ATOWTraits.CONNECTIONS.getMinimum(), ATOWTraits.CONNECTIONS.getMaximum());
             int wealth = Math.clamp(1L, ATOWTraits.WEALTH.getMinimum(), ATOWTraits.WEALTH.getMaximum());
             person.setConnections(conn);
             person.setWealth(wealth);
-            notes.add("Merchant (Connections=" + conn + ", Wealth=" + wealth + ")");
+            notes.add(Messages.getString("PersonalityMapper.merchantConnectionsWealth", conn, wealth));
         }
 
         if (tags.contains("pilot_gladiator")) {
             int fame = Math.clamp(2L, ATOWTraits.FAME.getMinimum(), ATOWTraits.FAME.getMaximum());
             person.setFame(fame);
-            notes.add("Gladiator (Fame=" + fame + ")");
+            notes.add(Messages.getString("PersonalityMapper.gladiatorFame", fame));
         }
 
         if (tags.contains("pilot_lucky")) {
             int newEdge = Math.min(5, person.getEdge() + 1);
             person.setEdge(newEdge);
             person.setCurrentEdge(newEdge);
-            notes.add("Lucky (Edge+1 -> " + newEdge + ")");
+            notes.add(Messages.getString("PersonalityMapper.luckyEdge1", newEdge));
         }
 
         if (tags.contains("pilot_jinxed")) {
             int unlucky = Math.clamp(1L, ATOWTraits.UNLUCKY.getMinimum(), ATOWTraits.UNLUCKY.getMaximum());
             person.setUnlucky(unlucky);
-            notes.add("Jinxed (Unlucky=" + unlucky + ")");
+            notes.add(Messages.getString("PersonalityMapper.jinxedUnlucky", unlucky));
         }
     }
 
@@ -442,7 +443,7 @@ public final class PersonalityMapper {
     }
 
     private static Random seededRandom(PilotInfo pilot) {
-        String key = (pilot.guid() != null && !pilot.guid().isBlank()) ? pilot.guid() : pilot.callsign();
+        String key = ((pilot.guid() != null) && !pilot.guid().isBlank()) ? pilot.guid() : pilot.callsign();
         CRC32 crc = new CRC32();
         crc.update(key.getBytes(StandardCharsets.UTF_8));
         return new Random(crc.getValue());

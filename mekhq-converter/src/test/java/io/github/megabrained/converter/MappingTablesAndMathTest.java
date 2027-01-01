@@ -156,7 +156,7 @@ class MappingTablesAndMathTest {
             if (SpecialAbility.getAbility(spaKey) == null) {
                 missing.add("SpecialAbility missing: " + spaKey + " (for " + entry.getKey() + ")");
             }
-            String group = (rule.optionGroup() == null || rule.optionGroup().isBlank())
+            String group = ((rule.optionGroup() == null) || rule.optionGroup().isBlank())
                   ? PilotOptions.LVL3_ADVANTAGES : rule.optionGroup();
             boolean foundOption = false;
             for (Enumeration<IOption> e = sampleOpts.getOptions(group); e.hasMoreElements(); ) {

@@ -55,6 +55,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.mapping.AbilityMapper;
 import io.github.megabrained.converter.mapping.FactionMapper;
@@ -149,7 +150,8 @@ public final class CampaignBuilder {
         report.getExporterWarnings().addAll(export.warnings());
 
         CompanyInfo company = export.company();
-        String companyName = TextHelper.nonBlank(company.name(), "Imported Mercenary Company");
+        String companyName = TextHelper.nonBlank(
+              company.name(), Messages.getString("CampaignBuilder.importedMercenaryCompany"));
         String campaignSlug = slugify(companyName);
         LocalDate startDate = parseDate(company.campaignStartDate(), LocalDate.of(3025, 1, 1));
         LocalDate currentDate = parseDate(company.currentDate(), startDate.plusDays(Math.max(0, company.daysPassed())));
@@ -185,7 +187,7 @@ public final class CampaignBuilder {
         int expectedPersonnelCount;
 
         try {
-            // Enable MekHQ SPAs, Edge, Toughness, Personalities, and Vessel Blob Crew (matching MekHQ's standard presets)
+            // Enable MekHQ SPAs, Edge, Toughness, Personalities and Vessel Blob Crew, as MekHQ's standard presets do
             configureCampaignOptions(campaign);
 
             // Configure company identity, dates, faction, rank system, and planetary location
@@ -217,7 +219,7 @@ public final class CampaignBuilder {
                       TransactionType.STARTING_CAPITAL,
                       currentDate,
                       Money.of(company.funds()),
-                      "Starting funds imported from HBS BattleTech");
+                      Messages.getString("CampaignBuilder.startingFundsImportedFromHbsBattletech"));
             }
 
             // Faction standings
@@ -431,7 +433,8 @@ public final class CampaignBuilder {
         PersonnelRole role = isVehicleCrew ? PersonnelRole.VEHICLE_CREW_GROUND : PersonnelRole.MEKWARRIOR;
         person.setPrimaryRoleDirect(role);
 
-        int age = (pilot.age() != null && pilot.age() >= 16 && pilot.age() <= 90) ? pilot.age() : DEFAULT_AGE;
+        boolean isPlausibleAge = (pilot.age() != null) && (pilot.age() >= 16) && (pilot.age() <= 90);
+        int age = isPlausibleAge ? pilot.age() : DEFAULT_AGE;
         person.setDateOfBirth(currentDate.minusYears(age));
 
         int hireDay = (pilot.dateOfHireDay() != null) ? Math.max(0, pilot.dateOfHireDay()) : 0;
@@ -472,8 +475,10 @@ public final class CampaignBuilder {
         }
         portraitStager.stagePortrait(person, pilot, report);
 
-        addKills(campaign, person, pilot.meksKilled(), "BattleMek", Entity.ETYPE_MEK);
-        addKills(campaign, person, pilot.othersKilled(), "Vehicle or turret", Entity.ETYPE_TANK);
+        addKills(campaign, person, pilot.meksKilled(),
+              Messages.getString("CampaignBuilder.battleMek"), Entity.ETYPE_MEK);
+        addKills(campaign, person, pilot.othersKilled(),
+              Messages.getString("CampaignBuilder.vehicleOrTurret"), Entity.ETYPE_TANK);
 
         return person;
     }
@@ -485,7 +490,7 @@ public final class CampaignBuilder {
         for (int i = 0; i < count; i++) {
             campaign.addKill(new Kill(
                   person.getId(),
-                  killed + " (HBS BattleTech)",
+                  Messages.getString("CampaignBuilder.killedUnit", killed),
                   person.getCallsign(),
                   campaign.getLocalDate(),
                   null,
@@ -512,7 +517,7 @@ public final class CampaignBuilder {
             report.addTech(new TranslationReport.TechDecision(
                   tech.name(),
                   PersonnelRole.MEK_TECH.name(),
-                  "Tech/Mek=" + level + " (HBS skill " + tech.skill() + ")",
+                  Messages.getString("CampaignBuilder.techSkill", level, tech.skill()),
                   tech.details() == null ? "" : tech.details()));
         }
 
@@ -524,12 +529,11 @@ public final class CampaignBuilder {
             int level = skillMapper.applyMedTechSkill(p, med.skill(), isDoctor);
             campaign.importPerson(p);
             String skillSummary = isDoctor
-                  ? "Surgery/Any=" + level + ", MedTech/Any=" + level
-                  : "MedTech/Any=" + level;
+                  ? Messages.getString("CampaignBuilder.surgeryAnyMedtechAny", level, level) : "MedTech/Any=" + level;
             report.addTech(new TranslationReport.TechDecision(
                   med.name(),
                   role.name(),
-                  skillSummary + " (HBS skill " + med.skill() + ")",
+                  Messages.getString("CampaignBuilder.medicalSkills", skillSummary, med.skill()),
                   med.details() == null ? "" : med.details()));
         }
     }
@@ -542,7 +546,7 @@ public final class CampaignBuilder {
           PersonnelRole role,
           LocalDate startDate,
           LocalDate currentDate) {
-        String trimmed = TextHelper.nonBlank(fullName, "Support Crew");
+        String trimmed = TextHelper.nonBlank(fullName, Messages.getString("CampaignBuilder.supportCrew"));
         int space = trimmed.indexOf(' ');
         String given = (space > 0) ? trimmed.substring(0, space) : trimmed;
         String surname = (space > 0) ? trimmed.substring(space + 1).trim() : "";
@@ -607,13 +611,13 @@ public final class CampaignBuilder {
             } else if (stockEntity != null) {
                 chosenEntity = stockEntity;
                 resolutionMode = "fallback_stock";
-                String reason = "Custom MTF failed (" + buildResult.errorMessage() + "); fell back to stock "
-                      + stockSummary.getName();
+                String reason = Messages.getString("CampaignBuilder.customMtfFailedFellBackTo",
+                      buildResult.errorMessage(), stockSummary.getName());
                 unitNotes.add(reason);
                 report.addWarning(unitInfo.displayLabel() + ": " + reason);
             } else {
-                String msg = "Could not resolve or build custom MTF for unit '" + unitInfo.displayLabel()
-                      + "': " + buildResult.errorMessage();
+                String msg = Messages.getString("CampaignBuilder.couldNotResolveOrBuildCustom",
+                      unitInfo.displayLabel(), buildResult.errorMessage());
                 report.addWarning(msg);
                 report.addUnit(new TranslationReport.UnitDecision(
                       unitInfo.guid(),
@@ -630,8 +634,8 @@ public final class CampaignBuilder {
             chosenEntity = stockEntity;
             resolutionMode = "stock";
         } else {
-            String msg = "No matching MegaMek unit found for '" + unitInfo.displayLabel()
-                  + "' (defId=" + unitInfo.defId() + ", chassisId=" + unitInfo.chassisId() + ")";
+            String msg = Messages.getString("CampaignBuilder.noMatchingMegamekUnitFoundFor",
+                  unitInfo.displayLabel(), unitInfo.defId(), unitInfo.chassisId());
             report.addWarning(msg);
             report.addUnit(new TranslationReport.UnitDecision(
                   unitInfo.guid(),
@@ -646,13 +650,14 @@ public final class CampaignBuilder {
         }
 
         if ("readying".equalsIgnoreCase(unitInfo.readyState())) {
-            unitNotes.add("Was readying in HBS bay");
+            unitNotes.add(Messages.getString("CampaignBuilder.wasReadyingInHbsBay"));
         }
 
         String damageNotes = damageApplier.applyDamage(chosenEntity, unitInfo);
         Unit mekhqUnit = campaign.addNewUnit(chosenEntity, false, 0);
         if (mekhqUnit == null) {
-            String msg = "Campaign.addNewUnit returned null for " + chosenEntity.getShortNameRaw();
+            String msg = Messages.getString("CampaignBuilder.campaignAddnewunitReturnedNullFor",
+                  chosenEntity.getShortNameRaw());
             report.addWarning(msg);
             return null;
         }
@@ -696,10 +701,11 @@ public final class CampaignBuilder {
           @Nullable Path externalUserDir,
           List<Path> generatedCustomUnitFiles,
           TranslationReport report) {
-        if ((ship.curDropship() == null || ship.curDropship().isBlank())
-              && (ship.curDropshipName() == null || ship.curDropshipName().isBlank())) {
+        if (((ship.curDropship() == null) || ship.curDropship().isBlank())
+              && ((ship.curDropshipName() == null) || ship.curDropshipName().isBlank())) {
             report.setShip(new TranslationReport.ShipDecision(
-                  null, null, "none", null, null, ship.purchasedUpgrades(), "No DropShip specified in export."));
+                  null, null, "none", null, null, ship.purchasedUpgrades(),
+                  Messages.getString("CampaignBuilder.noDropshipSpecifiedInExport")));
             return null;
         }
 
@@ -709,8 +715,8 @@ public final class CampaignBuilder {
                 Entity entity = unitResolver.loadEntity(dropShipSummary);
                 Unit unit = campaign.addNewUnit(entity, false, 0);
                 String note = ship.purchasedUpgrades().isEmpty()
-                      ? "Imported as MegaMek DropShip unit."
-                      : "Imported as MegaMek DropShip unit; HBS upgrades preserved in campaign notes.";
+                      ? Messages.getString("CampaignBuilder.importedAsMegamekDropshipUnit")
+                      : Messages.getString("CampaignBuilder.importedAsMegamekDropshipUnitHbs");
                 report.setShip(new TranslationReport.ShipDecision(
                       ship.curDropship(),
                       ship.curDropshipName(),
@@ -730,7 +736,8 @@ public final class CampaignBuilder {
                       note));
                 return unit;
             } catch (EntityLoadingException ex) {
-                String warn = "Failed to load DropShip '" + dropShipSummary.getName() + "': " + ex.getMessage();
+                String warn = Messages.getString("CampaignBuilder.failedToLoadDropship",
+                      dropShipSummary.getName(), ex.getMessage());
                 LOGGER.warn(warn, ex);
                 report.addWarning(warn);
             }
@@ -775,13 +782,14 @@ public final class CampaignBuilder {
                       note));
                 return unit;
             }
-            String warn = "Failed to generate custom Argo BLK: " + argoResult.errorMessage();
+            String warn = Messages.getString("CampaignBuilder.failedToGenerateCustomArgoBlk",
+                  argoResult.errorMessage());
             LOGGER.warn(warn);
             report.addWarning(warn);
         }
 
-        String note = "Ship '" + TextHelper.nonBlank(ship.curDropship(), ship.curDropshipName())
-              + "' has no canonical MegaMek unit file; preserved in campaign notes and report.";
+        String note = Messages.getString("CampaignBuilder.shipHasNoCanonicalMegamekUnit",
+              TextHelper.nonBlank(ship.curDropship(), ship.curDropshipName()));
         report.setShip(new TranslationReport.ShipDecision(
               ship.curDropship(),
               ship.curDropshipName(),
@@ -830,7 +838,9 @@ public final class CampaignBuilder {
         int lanceNumber = 1;
         for (int i = 0; i < validPairings.size(); i += LANCE_SIZE) {
             List<DropPairing> chunk = validPairings.subList(i, Math.min(validPairings.size(), i + LANCE_SIZE));
-            String lanceName = (lanceNumber == 1) ? "Command Lance" : ("Battle Lance " + lanceNumber);
+            String lanceName = (lanceNumber == 1)
+                  ? Messages.getString("CampaignBuilder.commandLance")
+                  : Messages.getString("CampaignBuilder.battleLance", lanceNumber);
             Formation lance = new Formation(lanceName);
             lance.setFormationLevel(FormationLevel.LANCE);
             playerForce.addFormation(lance, root, campaign);
@@ -866,26 +876,27 @@ public final class CampaignBuilder {
             }
         }
         if (!reserveUnits.isEmpty()) {
-            Formation reserve = new Formation("Reserve Lance");
+            Formation reserve = new Formation(Messages.getString("CampaignBuilder.reserveLance"));
             reserve.setFormationLevel(FormationLevel.LANCE);
             playerForce.addFormation(reserve, root, campaign);
             List<String> reserveAssignments = new ArrayList<>();
             for (Unit unit : reserveUnits) {
                 playerForce.addUnitToFormation(unit, reserve, campaign);
-                reserveAssignments.add(unit.getName() + " [uncrewed]");
+                reserveAssignments.add(Messages.getString("CampaignBuilder.uncrewed", unit.getName()));
             }
             reserve.updateCommander(campaign);
-            report.addFormation(new TranslationReport.FormationDecision("Reserve Lance", reserveAssignments));
+            report.addFormation(new TranslationReport.FormationDecision(
+                  Messages.getString("CampaignBuilder.reserveLance"), reserveAssignments));
         }
 
         // Dedicated transport formation for DropShip
         if (dropShipUnit != null) {
-            Formation transport = new Formation("Transport Wing");
+            Formation transport = new Formation(Messages.getString("CampaignBuilder.transportWing"));
             transport.setFormationLevel(FormationLevel.TEAM);
             playerForce.addFormation(transport, root, campaign);
             playerForce.addUnitToFormation(dropShipUnit, transport, campaign);
             report.addFormation(new TranslationReport.FormationDecision(
-                  "Transport Wing", List.of(dropShipUnit.getName())));
+                  Messages.getString("CampaignBuilder.transportWing"), List.of(dropShipUnit.getName())));
         }
 
         // Record unpaired living pilots
@@ -955,42 +966,46 @@ public final class CampaignBuilder {
             if (!sb.isEmpty()) {
                 sb.append("\n\n");
             }
-            sb.append("HBS Combat Record: ").append(pilot.meksKilled())
-                  .append(" BattleMek kills, ").append(pilot.othersKilled()).append(" other kills.");
+            sb.append(Messages.getString("CampaignBuilder.hbsCombatRecordBattlemekKillsOther",
+                  pilot.meksKilled(), pilot.othersKilled()));
         }
         if (!pilot.pilotTags().isEmpty()) {
             if (!sb.isEmpty()) {
                 sb.append('\n');
             }
-            sb.append("HBS Tags: ").append(String.join(", ", pilot.pilotTags()));
+            sb.append(Messages.getString("CampaignBuilder.hbsTags", String.join(", ", pilot.pilotTags())));
         }
         return sb.toString();
     }
 
     private static String buildCampaignNotes(HbsExport export, TranslationReport report) {
         StringBuilder sb = new StringBuilder();
-        sb.append("Imported from HBS BattleTech via MegaBrained (hbs2mekhq).\n");
+        sb.append(Messages.getString("CampaignBuilder.importedFromHbsBattletechViaMegabrained"));
         if (export.source() != null) {
-            sb.append("Source: ").append(TextHelper.nonBlank(export.source().runtimeKind(), "unknown"))
-                  .append(" / ").append(TextHelper.nonBlank(export.source().gameVersion(), "unknown"))
-                  .append(" (").append(TextHelper.nonBlank(export.source().simGameMode(), "unknown")).append(")\n");
+            sb.append(Messages.getString("CampaignBuilder.source",
+                  TextHelper.nonBlank(export.source().runtimeKind(), "unknown"),
+                  TextHelper.nonBlank(export.source().gameVersion(), "unknown"),
+                  TextHelper.nonBlank(export.source().simGameMode(), "unknown")));
             if (!export.source().mods().isEmpty()) {
                 List<String> modNames = export.source().mods().stream()
                       .map(SourceInfo.ModEntry::name)
                       .toList();
-                sb.append("Active Mods: ").append(String.join(", ", modNames)).append('\n');
+                sb.append(Messages.getString("CampaignBuilder.activeMods", String.join(", ", modNames)));
             }
         }
         ShipInfo ship = export.ship();
         if (ship != null) {
-            sb.append("Ship: ").append(TextHelper.nonBlank(ship.curDropshipName(), TextHelper.nonBlank(ship.curDropship(), "None")))
-                  .append(" (").append(TextHelper.nonBlank(ship.curDropship(), "unknown")).append(")\n");
+            sb.append(Messages.getString("CampaignBuilder.ship",
+                  TextHelper.nonBlank(ship.curDropshipName(), TextHelper.nonBlank(ship.curDropship(), "None")),
+                  TextHelper.nonBlank(ship.curDropship(), "unknown")));
             if (!ship.purchasedUpgrades().isEmpty()) {
-                sb.append("Ship Upgrades: ").append(String.join(", ", ship.purchasedUpgrades())).append('\n');
+                sb.append(Messages.getString("CampaignBuilder.shipUpgrades",
+                      String.join(", ", ship.purchasedUpgrades())));
             }
         }
         if (!report.getConverterWarnings().isEmpty()) {
-            sb.append("Conversion Warnings: ").append(report.getConverterWarnings().size()).append('\n');
+            sb.append(Messages.getString("CampaignBuilder.conversionWarnings",
+                  report.getConverterWarnings().size()));
         }
         return sb.toString().trim();
     }

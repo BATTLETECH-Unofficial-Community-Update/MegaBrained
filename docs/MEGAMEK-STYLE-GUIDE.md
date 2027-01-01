@@ -2,6 +2,8 @@
 
 Distilled directly from `MegaMek/mekhq` and `MegaMek/megamek` (`v0.51.01.17` and late-2026 `main` commits through December 2026), `.editorconfig`, `config/checkstyle/checkstyle.xml`, `MekHQ/build.gradle`, and `.github/PULL_REQUEST_TEMPLATE.md`.
 
+MegaBrained is a standalone tool. Its code is not submitted to MegaMek, and this project follows MegaMek's rules so that the converter reads like the code it works with. MegaMek has its own policy on AI-assisted contributions: read its current contributing guide before offering anything from here upstream.
+
 All Java code in `mekhq-converter/` **must** conform to these rules and pass `./gradlew check` (Checkstyle + Spotless + JUnit tests) with zero errors.
 
 ## 1. Language, Build, and Dependencies
@@ -84,10 +86,14 @@ Adapted directly from `MegaMek/mekhq/config/checkstyle/checkstyle.xml` (Checksty
   4. Blank line
   5. All other imports (`com.*`, `io.*`, `jakarta.*`, `megamek.*`, `mekhq.*`, `org.*`, alphabetical)
   - No unused imports; no wildcard imports unless >10 from same package (prefer explicit imports).
+- **Grouped conditions:** Put parentheses around each part of a mixed condition: `(a != null) && (b > (c + 1))`. Checkstyle doesn't check this or the line length.
 - **Formatter fences:** `@formatter:off` / `@formatter:on` supported.
 
 ## 5. Javadoc & Coding Practices (2026 MekHQ PR Checklist)
 
+- **Text the player reads:** Keep it in `src/main/resources/megabrained/messages.properties` and read it with `Messages.getString(key, values...)`. Log messages and exception details stay in the code. `MessagesTest` fails on a key that is missing or unused.
+- **Logging:** Pass values to `LOGGER` as `{}` arguments and exceptions as the last argument. Code that runs before MekHQ is on the classpath (the window and the command line) uses `java.util.logging`.
+- **Deprecated APIs:** Don't call MegaMek or MekHQ methods marked `@Deprecated`; use the replacement their Javadoc names.
 - **Javadoc literals:** Always wrap literals in `{@code ...}` (e.g. `{@code true}`, `{@code false}`, `{@code null}`), never bare or quoted.
 - **Javadoc tags:** Blank line after description; use `@throws` (never `@exception`); document public classes, methods, and non-obvious package-private helpers.
 - **Portraits (Dec 2026 MekHQ convention):** User portraits belong under `<userDir>/data/images/portraits/<Category>/` with `<category>` ending in `/` (e.g. `"MegaBrained/<CampaignSlug>/"`), never relying on stock portrait directories inside the install tree that get wiped on upgrade.

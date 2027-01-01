@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.UnitInfo;
 import jakarta.annotation.Nullable;
@@ -97,7 +98,7 @@ public final class DamageApplier {
                 }
                 entity.setInternal(IArmorState.ARMOR_DESTROYED, loc);
                 destroyLocationCriticals(entity, loc);
-                notes.add(entity.getLocationAbbr(loc) + " destroyed");
+                notes.add(Messages.getString("DamageApplier.locationDestroyed", entity.getLocationAbbr(loc)));
                 continue;
             }
 
@@ -107,7 +108,8 @@ public final class DamageApplier {
                 int newArmor = scaleProportional(origArmor, locDmg.currentArmor(), locDmg.assignedArmor(), false);
                 if (newArmor < origArmor) {
                     entity.setArmor(newArmor, loc);
-                    notes.add(entity.getLocationAbbr(loc) + " armor " + newArmor + "/" + origArmor);
+                    notes.add(Messages.getString("DamageApplier.armor",
+                          entity.getLocationAbbr(loc), newArmor, origArmor));
                 }
             }
 
@@ -121,7 +123,8 @@ public final class DamageApplier {
                     int newRear = scaleProportional(origRear, curRear, locDmg.assignedRearArmor(), false);
                     if (newRear < origRear) {
                         entity.setArmor(newRear, loc, true);
-                        notes.add(entity.getLocationAbbr(loc) + "(R) armor " + newRear + "/" + origRear);
+                        notes.add(Messages.getString("DamageApplier.rearArmor",
+                              entity.getLocationAbbr(loc), newRear, origRear));
                     }
                 }
             }
@@ -133,7 +136,8 @@ public final class DamageApplier {
                       origIs, locDmg.currentInternalStructure(), locDmg.maxInternalStructure(), true);
                 if (newIs < origIs) {
                     entity.setInternal(newIs, loc);
-                    notes.add(entity.getLocationAbbr(loc) + " IS " + newIs + "/" + origIs);
+                    notes.add(Messages.getString("DamageApplier.internalStructure",
+                          entity.getLocationAbbr(loc), newIs, origIs));
                 }
             }
         }
@@ -153,7 +157,8 @@ public final class DamageApplier {
             Mounted<?> match = findMatchingEquipment(entity, loc, mappedName, item);
             if (match != null) {
                 destroyMounted(entity, match);
-                notes.add("Destroyed " + match.getName() + " (" + entity.getLocationAbbr(loc) + ")");
+                notes.add(Messages.getString("DamageApplier.componentDestroyed",
+                      match.getName(), entity.getLocationAbbr(loc)));
             }
         }
 

@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.ReputationEntry;
 import io.github.megabrained.converter.report.TranslationReport;
@@ -144,9 +145,9 @@ public final class FactionMapper {
                       entry.rawValue(),
                       null,
                       "unmapped",
-                      "No matching MekHQ faction code in maps/factions.json or mm-data."));
-                report.addWarning("Unmapped faction reputation: " + entry.factionId()
-                      + " (raw=" + entry.rawValue() + ")");
+                      Messages.getString("FactionMapper.noMatchingMekhqFactionCodeIn")));
+                report.addWarning(Messages.getString("FactionMapper.unmappedFactionReputationRaw",
+                      entry.factionId(), entry.rawValue()));
                 continue;
             }
 
@@ -157,19 +158,19 @@ public final class FactionMapper {
 
             StringBuilder notes = new StringBuilder();
             if (entry.hbsBand() != null) {
-                notes.append("HBS band: ").append(entry.hbsBand());
+                notes.append(Messages.getString("FactionMapper.hbsBand", entry.hbsBand()));
             }
             if (!storedCode.equals(code)) {
                 if (!notes.isEmpty()) {
                     notes.append("; ");
                 }
-                notes.append("stored under ").append(storedCode);
+                notes.append(Messages.getString("FactionMapper.storedUnder", storedCode));
             }
             if (Math.abs(stored - regard) > 0.05) {
                 if (!notes.isEmpty()) {
                     notes.append("; ");
                 }
-                notes.append("clamped by MekHQ from ").append(regard);
+                notes.append(Messages.getString("FactionMapper.clampedByMekhqFrom", regard));
             }
             report.addFaction(new TranslationReport.FactionDecision(
                   entry.factionId(),

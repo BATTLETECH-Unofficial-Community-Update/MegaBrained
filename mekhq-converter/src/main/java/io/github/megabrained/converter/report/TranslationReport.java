@@ -48,6 +48,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.github.megabrained.converter.Messages;
 import io.github.megabrained.converter.TextHelper;
 import jakarta.annotation.Nullable;
 
@@ -193,6 +194,9 @@ public final class TranslationReport {
         return skippedNeutralUnmappedFactions;
     }
 
+    /**
+     * Counts a faction left out because MekHQ has no match and its reputation is neutral.
+     */
     public void incrementSkippedNeutralUnmappedFactions() {
         skippedNeutralUnmappedFactions++;
     }
@@ -253,14 +257,29 @@ public final class TranslationReport {
         return converterWarnings;
     }
 
+    /**
+     * Adds how one pilot's skills and attributes were converted.
+     *
+     * @param decision decision to list
+     */
     public void addSkill(SkillDecision decision) {
         skills.add(decision);
     }
 
+    /**
+     * Adds the personality one pilot was given.
+     *
+     * @param decision decision to list
+     */
     public void addPersonality(PersonalityDecision decision) {
         personalities.add(decision);
     }
 
+    /**
+     * Adds the outcome for one HBS ability or trait.
+     *
+     * @param decision decision to list
+     */
     public void addAbility(AbilityDecision decision) {
         abilities.add(decision);
     }
@@ -279,30 +298,65 @@ public final class TranslationReport {
         acc.pilots.add(callsign);
     }
 
+    /**
+     * Adds one imported technician or doctor.
+     *
+     * @param decision decision to list
+     */
     public void addTech(TechDecision decision) {
         techs.add(decision);
     }
 
+    /**
+     * Adds how one faction's reputation was converted.
+     *
+     * @param decision decision to list
+     */
     public void addFaction(FactionDecision decision) {
         factions.add(decision);
     }
 
+    /**
+     * Adds how one unit was resolved.
+     *
+     * @param decision decision to list
+     */
     public void addUnit(UnitDecision decision) {
         units.add(decision);
     }
 
+    /**
+     * Adds one lance and its pilot assignments.
+     *
+     * @param decision decision to list
+     */
     public void addFormation(FormationDecision decision) {
         formations.add(decision);
     }
 
+    /**
+     * Adds an active pilot who has no unit.
+     *
+     * @param callsign pilot callsign
+     */
     public void addUnpairedPilot(String callsign) {
         unpairedPilots.add(callsign);
     }
 
+    /**
+     * Adds the outcome for one pilot portrait.
+     *
+     * @param decision decision to list
+     */
     public void addPortrait(PortraitDecision decision) {
         portraits.add(decision);
     }
 
+    /**
+     * Adds a warning the player should read.
+     *
+     * @param warning warning text
+     */
     public void addWarning(String warning) {
         converterWarnings.add(warning);
     }
@@ -339,32 +393,30 @@ public final class TranslationReport {
      */
     public String renderMarkdown() {
         StringBuilder sb = new StringBuilder();
-        sb.append("# MegaBrained Campaign Translation Report\n\n");
-        sb.append("## Campaign Summary\n\n");
-        sb.append("- **Company:** ").append(companyName).append('\n');
-        sb.append("- **Campaign Slug:** `").append(campaignSlug).append("`\n");
-        sb.append("- **Source:** ").append(TextHelper.nonBlank(sourceRuntime, "-"))
-              .append(" / ").append(TextHelper.nonBlank(sourceGameVersion, "-"))
-              .append(" (").append(TextHelper.nonBlank(simGameMode, "-")).append(")\n");
-        sb.append("- **Dates:** Start `").append(campaignStartDate)
-              .append("`, Current `").append(currentDate).append("`\n");
-        sb.append("- **Funds:** ").append(String.format(Locale.ROOT, "%,d C-Bills", funds)).append('\n');
+        sb.append(Messages.getString("TranslationReport.megabrainedCampaignTranslationReport"));
+        sb.append(Messages.getString("TranslationReport.campaignSummary"));
+        sb.append(Messages.getString("TranslationReport.company", companyName));
+        sb.append(Messages.getString("TranslationReport.campaignSlug", campaignSlug));
+        sb.append(Messages.getString("TranslationReport.source",
+              TextHelper.nonBlank(sourceRuntime, "-"), TextHelper.nonBlank(sourceGameVersion, "-"),
+              TextHelper.nonBlank(simGameMode, "-")));
+        sb.append(Messages.getString("TranslationReport.datesStartCurrent", campaignStartDate, currentDate));
+        sb.append(Messages.getString("TranslationReport.funds", String.format(Locale.ROOT, "%,d C-Bills", funds)));
         if (system != null) {
-            sb.append("- **Location:** ").append(TextHelper.nonBlank(system.hbsSystemName(), "-"))
-                  .append(" -> **").append(system.mekhqSystemName()).append("** (`")
-                  .append(system.mekhqSystemId()).append("`, ")
-                  .append(system.fallback() ? "fallback" : "matched").append(")\n");
+            sb.append(Messages.getString("TranslationReport.location",
+                  TextHelper.nonBlank(system.hbsSystemName(), "-"), system.mekhqSystemName(), system.mekhqSystemId(),
+                  Messages.getString(system.fallback() ? "TranslationReport.fallback" : "TranslationReport.matched")));
         }
         if (outputCampaignFile != null) {
-            sb.append("- **Output Save:** `").append(outputCampaignFile).append("`\n");
+            sb.append(Messages.getString("TranslationReport.outputSave", outputCampaignFile));
         }
         if (verification != null) {
-            sb.append("- **Headless Reload Verification:** **").append(verification.statusText()).append("**");
+            sb.append(Messages.getString("TranslationReport.headlessReloadVerification", verification.statusText()));
             if (verification.enabled() && verification.passed()) {
-                sb.append(" (units=").append(verification.reloadedUnits())
-                      .append(", personnel=").append(verification.reloadedPersonnel())
-                      .append(", location=").append(TextHelper.nonBlank(verification.reloadedLocation(), "-"))
-                      .append(", funds=").append(TextHelper.nonBlank(verification.reloadedFunds(), "-")).append(')');
+                sb.append(Messages.getString("TranslationReport.unitsPersonnelLocationFunds",
+                      verification.reloadedUnits(), verification.reloadedPersonnel(),
+                      TextHelper.nonBlank(verification.reloadedLocation(), "-"),
+                      TextHelper.nonBlank(verification.reloadedFunds(), "-")));
             } else if (verification.error() != null) {
                 sb.append(" — ").append(verification.error());
             }
@@ -372,9 +424,9 @@ public final class TranslationReport {
         }
         sb.append('\n');
 
-        sb.append("## Personnel & Skills (").append(skills.size()).append(")\n\n");
+        sb.append(Messages.getString("TranslationReport.personnelSkills", skills.size()));
         if (!skills.isEmpty()) {
-            sb.append("| Callsign | Role | HBS G/P/Gu/T | MekHQ Combat Skills | ATOW / Edge / Toughness | Notes |\n");
+            sb.append(Messages.getString("TranslationReport.callsignRoleHbsGPGu"));
             sb.append("|---|---|---|---|---|---|\n");
             for (SkillDecision s : skills) {
                 sb.append("| ").append(esc(s.callsign()))
@@ -389,8 +441,8 @@ public final class TranslationReport {
         }
 
         if (!personalities.isEmpty()) {
-            sb.append("## Pilot Personalities (").append(personalities.size()).append(")\n\n");
-            sb.append("| Callsign | MekHQ Personality Traits | From HBS Tags | MekHQ Fill-In | ATOW Background |\n");
+            sb.append(Messages.getString("TranslationReport.pilotPersonalities", personalities.size()));
+            sb.append(Messages.getString("TranslationReport.callsignMekhqPersonalityTraitsFromHbs"));
             sb.append("|---|---|---|---|---|\n");
             for (PersonalityDecision p : personalities) {
                 sb.append("| ").append(esc(p.callsign()))
@@ -404,8 +456,8 @@ public final class TranslationReport {
         }
 
         if (!techs.isEmpty()) {
-            sb.append("## HBS-Exported Support Techs & Medics (").append(techs.size()).append(")\n\n");
-            sb.append("| Name | Role | Skill | Notes |\n");
+            sb.append(Messages.getString("TranslationReport.hbsExportedSupportTechsMedics", techs.size()));
+            sb.append(Messages.getString("TranslationReport.nameRoleSkillNotes"));
             sb.append("|---|---|---|---|\n");
             for (TechDecision t : techs) {
                 sb.append("| ").append(esc(t.name()))
@@ -417,25 +469,21 @@ public final class TranslationReport {
         }
 
         if (generatedSupport != null) {
-            sb.append("## MekHQ-Generated Fill-In Crew & Support Staff\n\n");
+            sb.append(Messages.getString("TranslationReport.mekhqGeneratedFillInCrewSupport"));
             if (!generatedSupport.enabled()) {
-                sb.append("Disabled via `--no-fill-support-staff`.\n\n");
+                sb.append(Messages.getString("TranslationReport.disabledViaNoFillSupportStaff"));
             } else {
-                sb.append("- **Generated Named Personnel:** ").append(generatedSupport.persons().size())
-                      .append(" (MekTechs=").append(generatedSupport.mekTechsGenerated())
-                      .append(", Mechanics=").append(generatedSupport.mechanicsGenerated())
-                      .append(", AeroTeks=").append(generatedSupport.aeroTeksGenerated())
-                      .append(", BATechs=").append(generatedSupport.baTechsGenerated())
-                      .append(", Doctors=").append(generatedSupport.doctorsGenerated())
-                      .append(", Administrators=").append(generatedSupport.administratorsGenerated())
-                      .append(", Vehicle/Vessel Crew=").append(generatedSupport.unitCrewGenerated())
-                      .append(")\n");
-                sb.append("- **Assistant Pools Added:** Astechs=").append(generatedSupport.astechPoolAdded())
-                      .append(", Medics=").append(generatedSupport.medicPoolAdded()).append('\n');
-                sb.append("- **Units Assigned Maintenance Techs:** ")
-                      .append(generatedSupport.unitsAssignedTech()).append("\n\n");
+                sb.append(Messages.getString("TranslationReport.generatedNamedPersonnelMektechsMechanicsAeroteks",
+                      generatedSupport.persons().size(), generatedSupport.mekTechsGenerated(),
+                      generatedSupport.mechanicsGenerated(), generatedSupport.aeroTeksGenerated(),
+                      generatedSupport.baTechsGenerated(), generatedSupport.doctorsGenerated(),
+                      generatedSupport.administratorsGenerated(), generatedSupport.unitCrewGenerated()));
+                sb.append(Messages.getString("TranslationReport.assistantPoolsAddedAstechsMedics",
+                      generatedSupport.astechPoolAdded(), generatedSupport.medicPoolAdded()));
+                sb.append(Messages.getString("TranslationReport.unitsAssignedMaintenanceTechs",
+                      generatedSupport.unitsAssignedTech()));
                 if (!generatedSupport.persons().isEmpty()) {
-                    sb.append("| Generated Name | Role | Assignment | Source |\n");
+                    sb.append(Messages.getString("TranslationReport.generatedNameRoleAssignmentSource"));
                     sb.append("|---|---|---|---|\n");
                     for (GeneratedPersonEntry gp : generatedSupport.persons()) {
                         sb.append("| ").append(esc(gp.name()))
@@ -448,11 +496,11 @@ public final class TranslationReport {
             }
         }
 
-        sb.append("## Abilities & SPAs (").append(abilities.size()).append(")\n\n");
+        sb.append(Messages.getString("TranslationReport.abilitiesSpas", abilities.size()));
         if (abilities.isEmpty()) {
-            sb.append("No individual pilot SPAs were mapped or generated.\n\n");
+            sb.append(Messages.getString("TranslationReport.noIndividualPilotSpasWereMapped"));
         } else {
-            sb.append("| Pilot | HBS Ability / Trait | Status | MekHQ SPA | Rationale |\n");
+            sb.append(Messages.getString("TranslationReport.pilotHbsAbilityTraitStatusMekhq"));
             sb.append("|---|---|---|---|---|\n");
             for (AbilityDecision a : abilities) {
                 sb.append("| ").append(esc(a.callsign()))
@@ -466,9 +514,9 @@ public final class TranslationReport {
 
         List<SkippedPassiveTrait> skippedPassives = getSkippedPassiveTraits();
         if (!skippedPassives.isEmpty()) {
-            sb.append("### Skipped Stat-Scaling & Universal Passive Traits (")
-                  .append(skippedPassives.size()).append(" unique)\n\n");
-            sb.append("| HBS Trait / Helper | Pilots | Rationale |\n");
+            sb.append(Messages.getString("TranslationReport.skippedStatScalingUniversalPassiveTraits",
+                  skippedPassives.size()));
+            sb.append(Messages.getString("TranslationReport.hbsTraitHelperPilotsRationale"));
             sb.append("|---|---|---|\n");
             for (SkippedPassiveTrait sp : skippedPassives) {
                 sb.append("| `").append(esc(sp.hbsId())).append('`')
@@ -478,9 +526,9 @@ public final class TranslationReport {
             sb.append('\n');
         }
 
-        sb.append("## Units & Custom Unit Files (").append(units.size()).append(")\n\n");
+        sb.append(Messages.getString("TranslationReport.unitsCustomUnitFiles", units.size()));
         if (!units.isEmpty()) {
-            sb.append("| HBS Unit | Kind | Resolution | MekHQ Unit | Custom MTF / BLK | Damage / Notes |\n");
+            sb.append(Messages.getString("TranslationReport.hbsUnitKindResolutionMekhqUnit"));
             sb.append("|---|---|---|---|---|---|\n");
             for (UnitDecision u : units) {
                 String details = joinNonBlank(u.damageNotes(), u.notes());
@@ -495,10 +543,10 @@ public final class TranslationReport {
         }
 
         if (ship != null) {
-            sb.append("## DropShip & Upgrades\n\n");
-            sb.append("- **HBS Ship:** ").append(TextHelper.nonBlank(ship.curDropship(), "-"))
-                  .append(" (").append(TextHelper.nonBlank(ship.shipName(), "-")).append(")\n");
-            sb.append("- **Status:** ").append(ship.status());
+            sb.append(Messages.getString("TranslationReport.dropshipUpgrades"));
+            sb.append(Messages.getString("TranslationReport.hbsShip",
+                  TextHelper.nonBlank(ship.curDropship(), "-"), TextHelper.nonBlank(ship.shipName(), "-")));
+            sb.append(Messages.getString("TranslationReport.status", ship.status()));
             if (ship.mekhqUnitName() != null) {
                 sb.append(" -> **").append(ship.mekhqUnitName()).append("**");
             }
@@ -507,33 +555,35 @@ public final class TranslationReport {
             }
             sb.append('\n');
             if (!ship.upgrades().isEmpty()) {
-                sb.append("- **Purchased Upgrades (preserved in notes):** ")
-                      .append(String.join(", ", ship.upgrades())).append('\n');
+                sb.append(Messages.getString("TranslationReport.purchasedUpgradesPreservedInNotes",
+                      String.join(", ", ship.upgrades())));
             }
             if ((ship.notes() != null) && !ship.notes().isBlank()) {
-                sb.append("- **Notes:** ").append(ship.notes()).append('\n');
+                sb.append(Messages.getString("TranslationReport.notes", ship.notes()));
             }
             sb.append('\n');
         }
 
-        sb.append("## Formations & Pilot Assignments\n\n");
+        sb.append(Messages.getString("TranslationReport.formationsPilotAssignments"));
         for (FormationDecision f : formations) {
             sb.append("- **").append(f.formationName()).append("**: ")
-                  .append(f.assignments().isEmpty() ? "(empty)" : String.join("; ", f.assignments()))
+                  .append(f.assignments().isEmpty()
+                        ? Messages.getString("TranslationReport.empty") : String.join("; ", f.assignments()))
                   .append('\n');
         }
         if (!unpairedPilots.isEmpty()) {
-            sb.append("- **Unpaired Active Pilots:** ").append(String.join(", ", unpairedPilots)).append('\n');
+            sb.append(Messages.getString("TranslationReport.unpairedActivePilots",
+                  String.join(", ", unpairedPilots)));
         }
         sb.append('\n');
 
-        sb.append("## Faction Standings (").append(factions.size()).append(")\n\n");
+        sb.append(Messages.getString("TranslationReport.factionStandings", factions.size()));
         if (skippedNeutralUnmappedFactions > 0) {
-            sb.append("- Skipped ").append(skippedNeutralUnmappedFactions)
-                  .append(" unmapped minor/mod faction(s) with neutral (0) reputation.\n\n");
+            sb.append(Messages.getString("TranslationReport.skippedUnmappedMinorModFactionS",
+                  skippedNeutralUnmappedFactions));
         }
         if (!factions.isEmpty()) {
-            sb.append("| HBS Faction | Status | MekHQ Code | HBS Raw | MekHQ Regard | Notes |\n");
+            sb.append(Messages.getString("TranslationReport.hbsFactionStatusMekhqCodeHbs"));
             sb.append("|---|---|---|---|---|---|\n");
             for (FactionDecision f : factions) {
                 sb.append("| ").append(esc(f.hbsFactionId()))
@@ -547,9 +597,9 @@ public final class TranslationReport {
             sb.append('\n');
         }
 
-        sb.append("## Portraits (").append(portraits.size()).append(")\n\n");
+        sb.append(Messages.getString("TranslationReport.portraits", portraits.size()));
         if (!portraits.isEmpty()) {
-            sb.append("| Pilot | Status | MekHQ Category | Filename | Notes |\n");
+            sb.append(Messages.getString("TranslationReport.pilotStatusMekhqCategoryFilenameNotes"));
             sb.append("|---|---|---|---|---|\n");
             for (PortraitDecision p : portraits) {
                 sb.append("| ").append(esc(p.callsign()))
@@ -562,15 +612,15 @@ public final class TranslationReport {
         }
 
         if (!converterWarnings.isEmpty() || !exporterWarnings.isEmpty() || !unknownRootFields.isEmpty()) {
-            sb.append("## Warnings & Unmapped Items\n\n");
+            sb.append(Messages.getString("TranslationReport.warningsHeading")).append("\n\n");
             for (String w : converterWarnings) {
-                sb.append("- [Converter] ").append(w).append('\n');
+                sb.append(Messages.getString("TranslationReport.converter", w));
             }
             for (String w : exporterWarnings) {
-                sb.append("- [Exporter] ").append(w).append('\n');
+                sb.append(Messages.getString("TranslationReport.exporter", w));
             }
             for (String f : unknownRootFields) {
-                sb.append("- [Schema] Ignored unknown root field `").append(f).append("`\n");
+                sb.append(Messages.getString("TranslationReport.schemaIgnoredUnknownRootField", f));
             }
             sb.append('\n');
         }
@@ -586,14 +636,21 @@ public final class TranslationReport {
     }
 
     private static String joinNonBlank(@Nullable String a, @Nullable String b) {
-        boolean hasA = (a != null) && !a.isBlank();
-        boolean hasB = (b != null) && !b.isBlank();
-        if (hasA && hasB) {
-            return a + "; " + b;
-        }
-        return hasA ? a : (hasB ? b : "");
+        String first = TextHelper.nonBlank(a, "");
+        String second = TextHelper.nonBlank(b, "");
+        return (first.isEmpty() || second.isEmpty()) ? (first + second) : (first + "; " + second);
     }
 
+    /**
+     * Star system the campaign starts in.
+     *
+     * @param hbsSystemId     HBS system ID, or {@code null}
+     * @param hbsSystemName   HBS system name, or {@code null}
+     * @param mekhqSystemId   MekHQ system ID
+     * @param mekhqSystemName MekHQ system name on the campaign date
+     * @param fallback        whether the HBS system was not found
+     * @param notes           how the system was matched
+     */
     public record SystemDecision(
           @Nullable String hbsSystemId,
           @Nullable String hbsSystemName,
@@ -603,6 +660,19 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * Converted skills and attributes of one pilot.
+     *
+     * @param callsign           pilot callsign
+     * @param role               MekHQ personnel role
+     * @param hbsGunnery         HBS Gunnery
+     * @param hbsPiloting        HBS Piloting
+     * @param hbsGuts            HBS Guts
+     * @param hbsTactics         HBS Tactics
+     * @param mekhqSkillsSummary resulting MekHQ skills
+     * @param attributesSummary  resulting attributes, Edge and Toughness
+     * @param notes              further remarks
+     */
     public record SkillDecision(
           String callsign,
           String role,
@@ -615,6 +685,14 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * Imported technician or doctor.
+     *
+     * @param name         full name
+     * @param role         MekHQ personnel role
+     * @param skillSummary resulting MekHQ skills
+     * @param notes        biography from HBS
+     */
     public record TechDecision(
           String name,
           String role,
@@ -622,6 +700,15 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * Personality given to one pilot.
+     *
+     * @param callsign            pilot callsign
+     * @param personalityLabels   resulting MekHQ traits
+     * @param fromHbsTags         traits that came from HBS pilot tags
+     * @param generatedFillIn     traits that MekHQ rolled
+     * @param atowBackgroundNotes attributes that came from the background
+     */
     public record PersonalityDecision(
           String callsign,
           String personalityLabels,
@@ -630,6 +717,15 @@ public final class TranslationReport {
           String atowBackgroundNotes) {
     }
 
+    /**
+     * Outcome for one HBS ability or trait.
+     *
+     * @param callsign  pilot callsign
+     * @param hbsId     HBS ability ID
+     * @param status    mapped, unmapped, skipped or generated
+     * @param spaKey    MekHQ special ability, or {@code null}
+     * @param rationale reason for the outcome
+     */
     public record AbilityDecision(
           String callsign,
           String hbsId,
@@ -638,6 +734,13 @@ public final class TranslationReport {
           String rationale) {
     }
 
+    /**
+     * Passive trait that was left out, listed once for all its pilots.
+     *
+     * @param hbsId      HBS trait ID
+     * @param pilotCount number of pilots with the trait
+     * @param rationale  reason for leaving it out
+     */
     public record SkippedPassiveTrait(
           String hbsId,
           int pilotCount,
@@ -655,6 +758,16 @@ public final class TranslationReport {
         }
     }
 
+    /**
+     * Converted reputation with one faction.
+     *
+     * @param hbsFactionId     HBS faction ID
+     * @param mekhqFactionCode MekHQ faction code, or {@code null}
+     * @param hbsRawValue      HBS reputation
+     * @param mekhqRegard      MekHQ regard, or {@code null}
+     * @param status           mapped or unmapped
+     * @param notes            further remarks
+     */
     public record FactionDecision(
           String hbsFactionId,
           @Nullable String mekhqFactionCode,
@@ -664,6 +777,18 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * How one unit was resolved.
+     *
+     * @param guid           HBS unit GUID
+     * @param displayLabel   name shown in HBS
+     * @param unitKind       kind of unit
+     * @param resolutionMode stock, custom or unmapped
+     * @param mekhqUnitName  MegaMek unit, or {@code null}
+     * @param customMtfFile  generated unit file, or {@code null}
+     * @param damageNotes    damage carried over
+     * @param notes          further remarks
+     */
     public record UnitDecision(
           String guid,
           String displayLabel,
@@ -675,9 +800,26 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * One lance.
+     *
+     * @param formationName name of the lance
+     * @param assignments   units and their pilots
+     */
     public record FormationDecision(String formationName, List<String> assignments) {
     }
 
+    /**
+     * Outcome for one pilot portrait.
+     *
+     * @param callsign         pilot callsign
+     * @param status           staged, missing or failed
+     * @param sourceFile       exported image, or {@code null}
+     * @param stagedPath       copied image, or {@code null}
+     * @param portraitCategory MekHQ portrait folder, or {@code null}
+     * @param portraitFilename MekHQ portrait file, or {@code null}
+     * @param notes            further remarks
+     */
     public record PortraitDecision(
           String callsign,
           String status,
@@ -688,6 +830,17 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * How the company's DropShip was resolved.
+     *
+     * @param curDropship   HBS ship ID, or {@code null}
+     * @param shipName      ship name, or {@code null}
+     * @param status        outcome
+     * @param mekhqUnitName MegaMek unit, or {@code null}
+     * @param customBlkFile generated unit file, or {@code null}
+     * @param upgrades      HBS ship upgrades
+     * @param notes         further remarks
+     */
     public record ShipDecision(
           @Nullable String curDropship,
           @Nullable String shipName,
@@ -698,6 +851,14 @@ public final class TranslationReport {
           String notes) {
     }
 
+    /**
+     * Person that MekHQ generated.
+     *
+     * @param name            full name
+     * @param role            MekHQ personnel role
+     * @param assignment      unit or department, or {@code null}
+     * @param generatorSource MekHQ generator used
+     */
     public record GeneratedPersonEntry(
           String name,
           String role,
@@ -705,6 +866,22 @@ public final class TranslationReport {
           String generatorSource) {
     }
 
+    /**
+     * Crew and support staff that MekHQ generated.
+     *
+     * @param enabled                 whether generation was on
+     * @param unitCrewGenerated       crew members
+     * @param mekTechsGenerated       MekTechs
+     * @param mechanicsGenerated      mechanics
+     * @param aeroTeksGenerated       AeroTeks
+     * @param baTechsGenerated        Battle Armor techs
+     * @param doctorsGenerated        doctors
+     * @param administratorsGenerated administrators
+     * @param astechPoolAdded         astechs added to the pool
+     * @param medicPoolAdded          medics added to the pool
+     * @param unitsAssignedTech       units given a maintenance tech
+     * @param persons                 everyone generated by name
+     */
     public record GeneratedSupportSummary(
           boolean enabled,
           int unitCrewGenerated,
@@ -720,6 +897,18 @@ public final class TranslationReport {
           List<GeneratedPersonEntry> persons) {
     }
 
+    /**
+     * Result of loading the written campaign again.
+     *
+     * @param enabled           whether the check ran
+     * @param passed            {@code false} only if the check ran and failed
+     * @param statusText        {@code RESULT=} line for the command line
+     * @param reloadedUnits     units found
+     * @param reloadedPersonnel people found
+     * @param reloadedFunds     funds found, or {@code null}
+     * @param reloadedLocation  star system found, or {@code null}
+     * @param error             what differed, or {@code null}
+     */
     public record VerificationSummary(
           boolean enabled,
           boolean passed,
