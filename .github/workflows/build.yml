@@ -131,7 +131,7 @@ jobs:
 
           stage="${RUNNER_TEMP}/hbs-mod-stage/MegaBrained"
           mkdir -p "${stage}/bin" dist/hbs-mod
-          cp hbs-mod/MegaBrained/mod.json hbs-mod/MegaBrained/settings.json "${stage}/"
+          cp hbs-mod/MegaBrained/mod.json "${stage}/"
           cp hbs-mod/MegaBrained/bin/MegaBrained.dll "${stage}/bin/"
           cp LICENSE.code hbs-mod/README.md "${stage}/"
 

@@ -46,86 +46,22 @@ namespace MegaBrained
         private static Type _tmpInputFieldType;
         private static PropertyInfo _tmpIsFocusedProp;
 
-        public static bool IsAvailable
-        {
-            get
-            {
-                EnsureResolved();
-                return _getKey != null && _getKeyDown != null;
-            }
-        }
-
-        public static bool GetKey(KeyCode key)
-        {
-            EnsureResolved();
-            if (_getKey == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                return _getKey(key);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
-        public static bool GetKeyDown(KeyCode key)
-        {
-            EnsureResolved();
-            if (_getKeyDown == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                return _getKeyDown(key);
-            }
-            catch
-            {
-                return false;
-            }
-        }
-
         public static bool TryParseKeyCode(string keyName, out KeyCode keyCode)
         {
-            if (string.IsNullOrWhiteSpace(keyName))
-            {
-                keyCode = KeyCode.None;
-                return false;
-            }
-
-            try
-            {
-                keyCode = (KeyCode)Enum.Parse(typeof(KeyCode), keyName.Trim(), ignoreCase: true);
-                return keyCode != KeyCode.None;
-            }
-            catch
-            {
-                keyCode = KeyCode.None;
-                return false;
-            }
+            return Enum.TryParse(keyName, ignoreCase: true, out keyCode) && keyCode != KeyCode.None;
         }
 
         public static bool IsHotkeyTriggered(HotkeyBinding binding, KeyCode keyCode)
         {
-            if (binding == null || keyCode == KeyCode.None || !IsAvailable)
+            EnsureResolved();
+            if (_getKey == null || _getKeyDown == null || !_getKeyDown(keyCode))
             {
                 return false;
             }
 
-            if (!GetKeyDown(keyCode))
-            {
-                return false;
-            }
-
-            bool ctrlDown = GetKey(KeyCode.LeftControl) || GetKey(KeyCode.RightControl);
-            bool shiftDown = GetKey(KeyCode.LeftShift) || GetKey(KeyCode.RightShift);
-            bool altDown = GetKey(KeyCode.LeftAlt) || GetKey(KeyCode.RightAlt);
+            bool ctrlDown = _getKey(KeyCode.LeftControl) || _getKey(KeyCode.RightControl);
+            bool shiftDown = _getKey(KeyCode.LeftShift) || _getKey(KeyCode.RightShift);
+            bool altDown = _getKey(KeyCode.LeftAlt) || _getKey(KeyCode.RightAlt);
 
             return ctrlDown == binding.RequireCtrl
                 && shiftDown == binding.RequireShift
@@ -138,42 +74,21 @@ namespace MegaBrained
         /// </summary>
         public static bool IsTextInputFocused()
         {
-            try
+            GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected == null)
             {
-                EventSystem eventSystem = EventSystem.current;
-                if (eventSystem == null)
-                {
-                    return false;
-                }
-
-                GameObject selected = eventSystem.currentSelectedGameObject;
-                if (selected == null)
-                {
-                    return false;
-                }
-
-                InputField legacyInput = selected.GetComponent<InputField>();
-                if (legacyInput != null && legacyInput.isFocused)
-                {
-                    return true;
-                }
-
-                EnsureTmpInputResolved();
-                if (_tmpInputFieldType != null && _tmpIsFocusedProp != null)
-                {
-                    Component tmpInput = selected.GetComponent(_tmpInputFieldType);
-                    if (tmpInput != null && _tmpIsFocusedProp.GetValue(tmpInput, null) is bool focused && focused)
-                    {
-                        return true;
-                    }
-                }
-            }
-            catch
-            {
-                // Ignore EventSystem edge cases during scene teardown.
+                return false;
             }
 
-            return false;
+            InputField legacyInput = selected.GetComponent<InputField>();
+            if (legacyInput != null && legacyInput.isFocused)
+            {
+                return true;
+            }
+
+            EnsureTmpInputResolved();
+            Component tmpInput = _tmpInputFieldType != null ? selected.GetComponent(_tmpInputFieldType) : null;
+            return tmpInput != null && (bool)_tmpIsFocusedProp.GetValue(tmpInput, null);
         }
 
         private static void EnsureResolved()
@@ -185,20 +100,7 @@ namespace MegaBrained
 
             _resolved = true;
             Type inputType = Type.GetType("UnityEngine.Input, UnityEngine.InputLegacyModule", throwOnError: false)
-                ?? Type.GetType("UnityEngine.Input, UnityEngine.CoreModule", throwOnError: false)
-                ?? Type.GetType("UnityEngine.Input, UnityEngine", throwOnError: false);
-
-            if (inputType == null)
-            {
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    inputType = asm.GetType("UnityEngine.Input", throwOnError: false);
-                    if (inputType != null)
-                    {
-                        break;
-                    }
-                }
-            }
+                ?? Type.GetType("UnityEngine.Input, UnityEngine.CoreModule", throwOnError: false);
 
             if (inputType == null)
             {
@@ -206,29 +108,14 @@ namespace MegaBrained
                 return;
             }
 
-            MethodInfo getKeyMethod = inputType.GetMethod(
-                "GetKey",
-                BindingFlags.Public | BindingFlags.Static,
-                binder: null,
-                types: new[] { typeof(KeyCode) },
-                modifiers: null);
+            _getKey = BindKeyMethod(inputType, "GetKey");
+            _getKeyDown = BindKeyMethod(inputType, "GetKeyDown");
+        }
 
-            MethodInfo getKeyDownMethod = inputType.GetMethod(
-                "GetKeyDown",
-                BindingFlags.Public | BindingFlags.Static,
-                binder: null,
-                types: new[] { typeof(KeyCode) },
-                modifiers: null);
-
-            if (getKeyMethod != null)
-            {
-                _getKey = (Func<KeyCode, bool>)Delegate.CreateDelegate(typeof(Func<KeyCode, bool>), getKeyMethod);
-            }
-
-            if (getKeyDownMethod != null)
-            {
-                _getKeyDown = (Func<KeyCode, bool>)Delegate.CreateDelegate(typeof(Func<KeyCode, bool>), getKeyDownMethod);
-            }
+        private static Func<KeyCode, bool> BindKeyMethod(Type inputType, string name)
+        {
+            return (Func<KeyCode, bool>)Delegate.CreateDelegate(
+                typeof(Func<KeyCode, bool>), inputType.GetMethod(name, new[] { typeof(KeyCode) }));
         }
 
         private static void EnsureTmpInputResolved()
@@ -240,18 +127,6 @@ namespace MegaBrained
 
             _tmpInputResolved = true;
             _tmpInputFieldType = Type.GetType("TMPro.TMP_InputField, Unity.TextMeshPro", throwOnError: false);
-            if (_tmpInputFieldType == null)
-            {
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                {
-                    _tmpInputFieldType = asm.GetType("TMPro.TMP_InputField", throwOnError: false);
-                    if (_tmpInputFieldType != null)
-                    {
-                        break;
-                    }
-                }
-            }
-
             if (_tmpInputFieldType != null)
             {
                 _tmpIsFocusedProp = _tmpInputFieldType.GetProperty("isFocused", BindingFlags.Public | BindingFlags.Instance);

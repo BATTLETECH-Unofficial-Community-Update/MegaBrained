@@ -24,7 +24,6 @@
  */
 
 using System;
-using System.IO;
 using Newtonsoft.Json;
 
 namespace MegaBrained
@@ -44,7 +43,7 @@ namespace MegaBrained
     }
 
     /// <summary>
-    /// ModTek settings for MegaBrained, loaded from <c>mod.json</c> and overridden by <c>settings.json</c>.
+    /// ModTek settings for MegaBrained, read from the <c>Settings</c> block of <c>mod.json</c>.
     /// </summary>
     public sealed class ModSettings
     {
@@ -74,59 +73,26 @@ namespace MegaBrained
         public bool DebugLogging { get; set; }
 
         /// <summary>
-        /// Loads settings by applying ModTek's <paramref name="settingsJson"/> first and then overlaying
-        /// <c>settings.json</c> from <paramref name="modDirectory"/> if present.
+        /// Reads settings from the JSON that ModTek passes to the mod. Broken JSON is reported through
+        /// <paramref name="logWarning"/> and leaves the defaults in place.
         /// </summary>
-        public static ModSettings Load(string modDirectory, string settingsJson, Action<string> logWarning = null)
+        public static ModSettings ParseJson(string json, Action<string> logWarning)
         {
             var settings = new ModSettings();
-
-            ApplyJson(settings, settingsJson, "mod.json Settings", logWarning);
-
-            if (!string.IsNullOrWhiteSpace(modDirectory))
+            if (!string.IsNullOrWhiteSpace(json))
             {
-                string settingsPath = Path.Combine(modDirectory, "settings.json");
-                if (File.Exists(settingsPath))
+                try
                 {
-                    try
-                    {
-                        string fileContent = File.ReadAllText(settingsPath);
-                        ApplyJson(settings, fileContent, settingsPath, logWarning);
-                    }
-                    catch (Exception ex)
-                    {
-                        logWarning?.Invoke($"Failed to read settings file '{settingsPath}': {ex.Message}");
-                    }
+                    JsonConvert.PopulateObject(json, settings);
+                }
+                catch (JsonException ex)
+                {
+                    logWarning("Failed to parse the mod.json Settings block: " + ex.Message);
                 }
             }
 
             settings.Normalize();
             return settings;
-        }
-
-        public static ModSettings ParseJson(string json, Action<string> logWarning = null)
-        {
-            var settings = new ModSettings();
-            ApplyJson(settings, json, "inline JSON", logWarning);
-            settings.Normalize();
-            return settings;
-        }
-
-        private static void ApplyJson(ModSettings target, string json, string sourceLabel, Action<string> logWarning)
-        {
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                return;
-            }
-
-            try
-            {
-                JsonConvert.PopulateObject(json, target);
-            }
-            catch (Exception ex)
-            {
-                logWarning?.Invoke($"Failed to parse {sourceLabel}: {ex.Message}");
-            }
         }
 
         public void Normalize()

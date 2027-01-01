@@ -76,20 +76,6 @@ namespace MegaBrained
 
             DataManager dataManager = sim?.DataManager;
             PortraitManager portraitManager = GetDataManagerProperty<PortraitManager>(dataManager, PortraitManagerProp);
-            if (portraitManager == null)
-            {
-                try
-                {
-#pragma warning disable CS0618 // Required for Retail BattleTech 1.9.1 (Unity 2018) compatibility.
-                    portraitManager = UnityEngine.Object.FindObjectOfType<PortraitManager>();
-#pragma warning restore CS0618
-                }
-                catch
-                {
-                    portraitManager = null;
-                }
-            }
-
             PortraitManager.PortraitSizes requestedSize = SelectPortraitSize(settings.PortraitSize);
             float timeoutSeconds = settings.PortraitTimeoutSeconds;
             var usedFilenames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -257,16 +243,16 @@ namespace MegaBrained
                 {
                     sprite = pilotDef.GetPortraitSprite(dataManager);
                 }
+
+                if (sprite != null && sprite.texture != null)
+                {
+                    // textureRect throws for sprites packed tightly into an atlas.
+                    return TryWriteTexturePng(sprite.texture, sprite.textureRect, outputPath, out error);
+                }
             }
             catch (Exception ex)
             {
                 error = "Sprite lookup failed: " + ex.Message;
-            }
-
-            if (sprite != null && sprite.texture != null)
-            {
-                Rect rect = sprite.textureRect;
-                return TryWriteTexturePng(sprite.texture, rect, outputPath, out error);
             }
 
             TextureManager textureManager = GetDataManagerProperty<TextureManager>(dataManager, TextureManagerProp);
@@ -381,20 +367,7 @@ namespace MegaBrained
         private static T GetDataManagerProperty<T>(DataManager dataManager, PropertyInfo property)
             where T : class
         {
-            if (dataManager == null || property == null)
-            {
-                return null;
-            }
-
-            try
-            {
-                return property.GetValue(dataManager, null) as T;
-            }
-            catch (Exception ex)
-            {
-                ModEntry.LogDebug($"Unable to read DataManager.{property.Name}: {ex.Message}");
-                return null;
-            }
+            return dataManager == null ? null : property?.GetValue(dataManager, null) as T;
         }
 
         private static string CombineErrors(string primary, string fallback)

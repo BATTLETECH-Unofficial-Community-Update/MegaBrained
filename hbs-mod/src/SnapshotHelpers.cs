@@ -26,14 +26,12 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 
 namespace MegaBrained
 {
     /// <summary>
-    /// Pure-C# helper functions for snapshot normalization, stock comparison, reputation
-    /// classification, pairing reconstruction, and safe filesystem naming.
+    /// Pure-C# helper functions for snapshot normalization, stock comparison, pairing reconstruction, and safe filesystem naming.
     /// </summary>
     public static class SnapshotHelpers
     {
@@ -69,46 +67,6 @@ namespace MegaBrained
             "fake_vehicle_chassis",
             "unit_vehicle_playable"
         };
-
-        /// <summary>
-        /// Maps a raw HBS faction reputation value to the standard HBS reputation band name.
-        /// Thresholds: Loathed &lt;= -80, Hated &lt;= -40, Disliked &lt;= -20,
-        /// Indifferent -19..19, Liked &gt;= 20, Friendly &gt;= 40, Honored &gt;= 80.
-        /// </summary>
-        public static string ClassifyHbsReputationBand(int rawValue)
-        {
-            if (rawValue <= -80)
-            {
-                return "Loathed";
-            }
-
-            if (rawValue <= -40)
-            {
-                return "Hated";
-            }
-
-            if (rawValue <= -20)
-            {
-                return "Disliked";
-            }
-
-            if (rawValue >= 80)
-            {
-                return "Honored";
-            }
-
-            if (rawValue >= 40)
-            {
-                return "Friendly";
-            }
-
-            if (rawValue >= 20)
-            {
-                return "Liked";
-            }
-
-            return "Indifferent";
-        }
 
         /// <summary>
         /// Formats normalized RGB channels (0.0..1.0) into an uppercase <c>#RRGGBB</c> hex string.
@@ -238,21 +196,10 @@ namespace MegaBrained
         /// <summary>
         /// Builds the default export folder name for interactive exports (e.g. <c>markhams-marauders-day-142</c>).
         /// </summary>
-        public static string BuildDefaultExportFolderName(string companyName, int daysPassed, DateTime? timestampUtc = null)
+        public static string BuildDefaultExportFolderName(string companyName, int daysPassed)
         {
             string slug = SanitizeFileSystemSlug(companyName, fallback: "campaign", maxLength: 40);
-            int safeDays = Math.Max(0, daysPassed);
-            if (timestampUtc.HasValue)
-            {
-                return string.Format(
-                    CultureInfo.InvariantCulture,
-                    "{0}-day-{1}-{2:yyyyMMdd-HHmmss}",
-                    slug,
-                    safeDays,
-                    timestampUtc.Value);
-            }
-
-            return string.Format(CultureInfo.InvariantCulture, "{0}-day-{1}", slug, safeDays);
+            return string.Format(CultureInfo.InvariantCulture, "{0}-day-{1}", slug, Math.Max(0, daysPassed));
         }
 
         /// <summary>
@@ -450,10 +397,9 @@ namespace MegaBrained
         public static List<DropPairingEntry> BuildLastDropPairing(
             IReadOnlyList<string> lastUsedUnitGuids,
             IReadOnlyList<string> lastUsedPilotIds,
-            ISet<string> knownUnitGuids = null,
-            ISet<string> knownPilotGuids = null,
-            IList<string> warnings = null,
-            IReadOnlyDictionary<string, string> pilotIdToGuid = null)
+            ISet<string> knownUnitGuids,
+            IReadOnlyDictionary<string, string> pilotIdToGuid,
+            IList<string> warnings)
         {
             var result = new List<DropPairingEntry>();
             int unitCount = lastUsedUnitGuids?.Count ?? 0;
@@ -463,34 +409,18 @@ namespace MegaBrained
             for (int i = 0; i < maxCount; i++)
             {
                 string unitGuid = i < unitCount ? NormalizeGuid(lastUsedUnitGuids[i]) : null;
-                string rawPilotId = i < pilotCount ? NormalizeGuid(lastUsedPilotIds[i]) : null;
-                string pilotGuid = rawPilotId;
+                string pilotId = i < pilotCount ? NormalizeGuid(lastUsedPilotIds[i]) : null;
+                string pilotGuid = null;
 
-                if (unitGuid != null && knownUnitGuids != null && !knownUnitGuids.Contains(unitGuid))
+                if (unitGuid != null && !knownUnitGuids.Contains(unitGuid))
                 {
-                    warnings?.Add($"lastDropPairing slot {i}: unit GUID '{unitGuid}' is no longer in active/readying bays; clearing unit reference.");
+                    warnings.Add($"lastDropPairing slot {i}: unit GUID '{unitGuid}' is no longer in active/readying bays; clearing unit reference.");
                     unitGuid = null;
                 }
 
-                if (pilotGuid != null)
+                if (pilotId != null && !pilotIdToGuid.TryGetValue(pilotId, out pilotGuid))
                 {
-                    if (pilotIdToGuid != null)
-                    {
-                        if (pilotIdToGuid.TryGetValue(pilotGuid, out string canonicalGuid))
-                        {
-                            pilotGuid = canonicalGuid;
-                        }
-                        else
-                        {
-                            warnings?.Add($"lastDropPairing slot {i}: pilot ID '{pilotGuid}' is no longer on the active roster; clearing pilot reference.");
-                            pilotGuid = null;
-                        }
-                    }
-                    else if (knownPilotGuids != null && !knownPilotGuids.Contains(pilotGuid))
-                    {
-                        warnings?.Add($"lastDropPairing slot {i}: pilot GUID '{pilotGuid}' is no longer on the active roster; clearing pilot reference.");
-                        pilotGuid = null;
-                    }
+                    warnings.Add($"lastDropPairing slot {i}: pilot ID '{pilotId}' is no longer on the active roster; clearing pilot reference.");
                 }
 
                 if (unitGuid == null && pilotGuid == null)
@@ -536,13 +466,7 @@ namespace MegaBrained
 
         private static string NormalizeGuid(string raw)
         {
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                return null;
-            }
-
-            string trimmed = raw.Trim();
-            return trimmed.Length == 0 ? null : trimmed;
+            return string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
         }
 
         private static bool StartsWithOrdinalIgnoreCase(string value, string prefix)

@@ -79,11 +79,7 @@ namespace MegaBrained.Tests
             string name = SnapshotHelpers.BuildDefaultExportFolderName("Markham's Marauders", 142);
             Assert.Equal("markhams-marauders-day-142", name);
 
-            string withTs = SnapshotHelpers.BuildDefaultExportFolderName(
-                "Wolf's Dragoons",
-                -5,
-                new DateTime(2027, 1, 1, 4, 30, 15, DateTimeKind.Utc));
-            Assert.Equal("wolfs-dragoons-day-0-20270101-043015", withTs);
+            Assert.Equal("wolfs-dragoons-day-0", SnapshotHelpers.BuildDefaultExportFolderName("Wolf's Dragoons", -5));
         }
     }
 }

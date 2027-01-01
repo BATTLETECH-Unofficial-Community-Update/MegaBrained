@@ -40,21 +40,9 @@ namespace MegaBrained
         [HarmonyPatch(typeof(SimGameState), "_OnAttachUXComplete")]
         internal static class OnAttachUxCompletePatch
         {
-            public static void Postfix(SimGameState __instance)
+            public static void Postfix()
             {
-                if (__instance == null)
-                {
-                    return;
-                }
-
-                try
-                {
-                    ExportRunner.EnsureHost();
-                }
-                catch (Exception ex)
-                {
-                    ModEntry.LogWarning("Unable to initialize MegaBrained host on SimGame attach: " + ex.Message);
-                }
+                ExportRunner.EnsureHost();
             }
         }
     }
@@ -63,13 +51,12 @@ namespace MegaBrained
     /// Runtime watcher supporting:
     /// <list type="bullet">
     ///   <item>Configurable in-game hotkey (default <c>Ctrl+Shift+E</c>) in SimGame outside combat and text fields.</item>
-    ///   <item>One-shot automated headless export when <c>MEGABRAINED_EXPORT_OUT</c> or <c>HBS_EXPORT_OUT</c> is set.</item>
+    ///   <item>One-shot automated headless export when <c>MEGABRAINED_EXPORT_OUT</c> is set.</item>
     /// </list>
     /// </summary>
     internal sealed class HotkeyAndAutoTrigger : MonoBehaviour
     {
-        public const string PrimaryEnvVar = "MEGABRAINED_EXPORT_OUT";
-        public const string LegacyEnvVar = "HBS_EXPORT_OUT";
+        public const string OutputEnvVar = "MEGABRAINED_EXPORT_OUT";
         public const string DelaySecondsEnvVar = "MEGABRAINED_EXPORT_DELAY_SECONDS";
         public const string OnRoomEnvVar = "MEGABRAINED_EXPORT_ON_ROOM";
         public const string AfterCombatEnvVar = "MEGABRAINED_EXPORT_AFTER_COMBAT";
@@ -91,12 +78,7 @@ namespace MegaBrained
 
         private void Awake()
         {
-            string autoOut = Environment.GetEnvironmentVariable(PrimaryEnvVar);
-            if (string.IsNullOrWhiteSpace(autoOut))
-            {
-                autoOut = Environment.GetEnvironmentVariable(LegacyEnvVar);
-            }
-
+            string autoOut = Environment.GetEnvironmentVariable(OutputEnvVar);
             _envAutoOut = string.IsNullOrWhiteSpace(autoOut) ? null : autoOut.Trim();
             if (_envAutoOut == null)
             {
@@ -203,7 +185,7 @@ namespace MegaBrained
         private void TryProcessHotkey(SimGameState sim)
         {
             ModSettings settings = ModEntry.Settings;
-            if (settings == null || !settings.EnableHotkey || ExportRunner.IsExporting)
+            if (!settings.EnableHotkey || ExportRunner.IsExporting)
             {
                 return;
             }

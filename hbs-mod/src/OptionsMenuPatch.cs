@@ -117,14 +117,14 @@ namespace MegaBrained
                     SimGameOptionsMenu capturedMenu = menu;
                     exportButton.OnClicked.AddListener(() => HandleExportButtonClicked(capturedMenu));
 
-                    SetButtonLabel(exportButton, ModEntry.Settings?.MenuButtonLabel ?? ModSettings.DefaultMenuButtonLabel);
+                    SetButtonLabel(exportButton, ModEntry.Settings.MenuButtonLabel);
                     ModEntry.LogDebug("Injected 'EXPORT TO MEKHQ' button into SimGameOptionsMenu.");
                 }
 
                 if (exportButton != null)
                 {
                     GameInstance game = ModEntry.TryGetGameInstance();
-                    bool show = (ModEntry.Settings?.ShowOptionsMenuButton ?? true)
+                    bool show = ModEntry.Settings.ShowOptionsMenuButton
                         && game != null
                         && game.Simulation != null
                         && game.Combat == null;
@@ -188,27 +188,13 @@ namespace MegaBrained
                 return;
             }
 
-            try
+            if (CloseMenuMethod != null)
             {
-                if (CloseMenuMethod != null)
-                {
-                    CloseMenuMethod.Invoke(menu, new object[] { true });
-                }
-                else
-                {
-                    menu.Pool();
-                }
+                CloseMenuMethod.Invoke(menu, new object[] { true });
             }
-            catch
+            else
             {
-                try
-                {
-                    menu.Pool();
-                }
-                catch
-                {
-                    // Ignore menu pooling errors.
-                }
+                menu.Pool();
             }
 
             ExportRunner.RequestInteractiveExport(sim);

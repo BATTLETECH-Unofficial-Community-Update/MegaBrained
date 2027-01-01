@@ -25,7 +25,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using Xunit;
 
 namespace MegaBrained.Tests
@@ -51,30 +50,16 @@ namespace MegaBrained.Tests
         }
 
         [Fact]
-        public void Load_AppliesSettingsJsonOverModJsonAndClampsValues()
+        public void ParseJson_AppliesModJsonSettingsAndClampsValues()
         {
-            string tempDir = Path.Combine(Path.GetTempPath(), "megabrained-tests-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tempDir);
-            try
-            {
-                string modJsonSettings = "{\"IncludeGraveyard\": true, \"PortraitSize\": 512, \"MenuButtonLabel\": \"FROM MOD\"}";
-                string fileSettings = "{\"PortraitSize\": 100, \"PortraitTimeoutSeconds\": 120.0, \"MenuButtonLabel\": \"  EXPORT NOW  \"}";
-                File.WriteAllText(Path.Combine(tempDir, "settings.json"), fileSettings);
+            ModSettings loaded = ModSettings.ParseJson(
+                "{\"IncludeGraveyard\": true, \"PortraitSize\": 100, \"PortraitTimeoutSeconds\": 120.0, \"MenuButtonLabel\": \"  EXPORT NOW  \"}",
+                message => throw new InvalidOperationException(message));
 
-                ModSettings loaded = ModSettings.Load(tempDir, modJsonSettings);
-
-                Assert.True(loaded.IncludeGraveyard);
-                Assert.Equal(128, loaded.PortraitSize);
-                Assert.Equal(60.0f, loaded.PortraitTimeoutSeconds);
-                Assert.Equal("EXPORT NOW", loaded.MenuButtonLabel);
-            }
-            finally
-            {
-                if (Directory.Exists(tempDir))
-                {
-                    Directory.Delete(tempDir, recursive: true);
-                }
-            }
+            Assert.True(loaded.IncludeGraveyard);
+            Assert.Equal(128, loaded.PortraitSize);
+            Assert.Equal(60.0f, loaded.PortraitTimeoutSeconds);
+            Assert.Equal("EXPORT NOW", loaded.MenuButtonLabel);
         }
 
         [Fact]

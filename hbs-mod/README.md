@@ -11,39 +11,18 @@ Compatible with both **Retail BattleTech 1.9.1** (Mono / `.NET Framework 4.7.2`)
 - **Confirmation & Completion Popups**: Uses HBS's `GenericPopupBuilder` so you can accept or customize the export folder name before running, then shows output path, exported pilot/unit/portrait counts, and any warnings when complete.
 - **Async Portrait Export**: Renders procedural 3D portraits via `PortraitManager` (256×256 PNG default, with per-pilot timeout) and falls back to GPU-safe `RenderTexture` readback for stock `Sprite`/`Texture2D` icons.
 - **Self-Contained `hbs-export/v1` Snapshot**: Captures live `Pilot.StatCollection` stats, company heraldry hex colors, star system location/history, DropShip & UCU loan/def metadata, all `Reputation.*` standings, `MechTechs`/`MedTechs`, `ActiveMechs`/`ReadyingMechs`, UCU `ActiveVehicles`/`ReadyingVehicles` (via reflection), CustomUnits playable vehicles, resolved `ChassisDef` & `ComponentDef` specs, stock-vs-refit `stockDiffStatus`, and `lastDropPairing`.
-- **Headless / Automated Export**: Set environment variable `MEGABRAINED_EXPORT_OUT` (or `HBS_EXPORT_OUT`) to auto-export once SimGame finishes attaching, without blocking modal dialogs.
+- **Headless / Automated Export**: Set environment variable `MEGABRAINED_EXPORT_OUT` to auto-export once SimGame finishes attaching, without blocking modal dialogs.
 
 ## Building
 
 Requires the .NET 8+ SDK (targets `net472` via `Microsoft.NETFramework.ReferenceAssemblies`, compiling cleanly against both Retail 1.9.1 and UCU Unity 7 managed assemblies).
 
-### Using `build.ps1`
+Point the build at a game's `Managed` folder and at ModTek's `lib` folder, either with the parameters below or with environment variables of the same names (`BattleTechManaged`, `ModTekLib`). A DLL built against retail 1.9.1 loads on both retail and UCU.
 
 ```powershell
-# Build against Retail BattleTech 1.9.1 (produces a net472 DLL loadable on both Retail 1.9.1 and UCU7) + run offline tests
-.\build.ps1 -Target Retail
+.\build.ps1 -BattleTechManaged "<BATTLETECH>\BattleTech_Data\Managed" -ModTekLib "<BATTLETECH>\Mods\ModTek\lib"
 
-# Build directly against BattleTech UCU Unity 7 + run offline tests
-.\build.ps1 -Target UCU7
-
-# Custom installation paths
-.\build.ps1 -Target Custom -BattleTechManaged "C:\Games\BATTLETECH\BattleTech_Data\Managed" -ModTekLib "C:\Games\BATTLETECH\Mods\ModTek\lib"
-```
-
-### Direct `dotnet` Commands
-
-```powershell
-# Retail 1.9.1
-dotnet build src/MegaBrained.csproj -c Release `
-  -p:BattleTechManaged="F:\Games\BATTLETECH\BattleTech_Data\Managed" `
-  -p:ModTekLib="F:\Games\BATTLETECH\Mods\ModTek\lib"
-
-# UCU Unity 7
-dotnet build src/MegaBrained.csproj -c Release `
-  -p:BattleTechManaged="F:\Games\Battletech-UCU7\Managed" `
-  -p:ModTekLib="F:\Games\Battletech-UCU7\Mods\ModTek\lib"
-
-# Offline unit tests (no BattleTech installation required)
+# Unit tests only (no BattleTech installation needed)
 dotnet test tests/MegaBrained.Tests/MegaBrained.Tests.csproj -c Release
 ```
 
@@ -57,7 +36,6 @@ Output DLL path: `MegaBrained/bin/MegaBrained.dll`.
    - **UCU Unity 7**: `<Battletech-UCU7>\Mods\MegaBrained\`
 3. Ensure the folder contains:
    - `mod.json`
-   - `settings.json`
    - `bin/MegaBrained.dll`
 4. Launch BattleTech via ModTek v4.
 
@@ -69,9 +47,9 @@ Output DLL path: `MegaBrained/bin/MegaBrained.dll`.
 4. Wait briefly while portraits render asynchronously; a completion dialog displays the output path (by default `Mods\MegaBrained\exports\<company>-day-<n>\hbs-export.json` plus `portraits\*.png`).
 5. Feed `hbs-export.json` into `mekhq-converter` (`hbs2mekhq`) to generate a MekHQ `.cpnx.gz` campaign.
 
-## Configuration (`MegaBrained/settings.json`)
+## Configuration
 
-Values in `settings.json` override the defaults in `mod.json`:
+Edit the `Settings` block in `MegaBrained/mod.json`:
 
 | Key | Default | Description |
 |---|---|---|
@@ -88,7 +66,7 @@ Values in `settings.json` override the defaults in `mod.json`:
 
 ## Headless / Automated Export
 
-Set either `MEGABRAINED_EXPORT_OUT` (preferred) or `HBS_EXPORT_OUT` before launching BattleTech:
+Set `MEGABRAINED_EXPORT_OUT` before launching BattleTech:
 
 - If the value ends with `.json` (e.g. `D:\exports\my-campaign\hbs-export.json`), the snapshot is written to that exact file and portraits are placed in `portraits\` beside it.
 - Otherwise, the value is treated as a directory and the mod writes `<dir>\hbs-export.json` and `<dir>\portraits\*.png`.

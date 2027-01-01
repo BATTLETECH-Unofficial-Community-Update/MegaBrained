@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/InternetDadCo/MegaBrained/schema/hbs-export-v1.schema.json",
+  "$id": "https://github.com/BATTLETECH-Unofficial-Community-Update/MegaBrained/schema/hbs-export-v1.schema.json",
   "title": "HBS BattleTech Campaign Export Snapshot (hbs-export/v1)",
   "type": "object",
   "required": [

@@ -106,36 +106,26 @@ namespace MegaBrained
                 + $"Destination root:\n{baseRoot}\n\n"
                 + "Enter a folder name below (or leave the default) and select Confirm to export.";
 
-            try
-            {
-                GenericPopupBuilder.Create("EXPORT TO MEKHQ", body)
-                    .CancelOnEscape()
-                    .AddFader(null)
-                    .AddButton("Cancel")
-                    .AddInput(
-                        string.Empty,
-                        inputValue =>
-                        {
-                            string folderName = SnapshotHelpers.SanitizeFileSystemSlug(
-                                string.IsNullOrWhiteSpace(inputValue) ? defaultFolder : inputValue,
-                                fallback: defaultFolder,
-                                maxLength: 64);
-                            string exportDir = Path.Combine(baseRoot, folderName);
-                            string jsonPath = Path.Combine(exportDir, "hbs-export.json");
-                            runner.StartExport(sim, exportDir, jsonPath, showPopups: true);
-                        },
-                        defaultFolder,
-                        obscure: false,
-                        alphanumeric: false)
-                    .SetInputCharacterLimit(64)
-                    .Render();
-            }
-            catch (Exception ex)
-            {
-                ModEntry.LogError("Failed to display confirmation popup; falling back to direct export: " + ex);
-                string exportDir = Path.Combine(baseRoot, defaultFolder);
-                runner.StartExport(sim, exportDir, Path.Combine(exportDir, "hbs-export.json"), showPopups: true);
-            }
+            GenericPopupBuilder.Create("EXPORT TO MEKHQ", body)
+                .CancelOnEscape()
+                .AddFader(null)
+                .AddButton("Cancel")
+                .AddInput(
+                    string.Empty,
+                    inputValue =>
+                    {
+                        string folderName = SnapshotHelpers.SanitizeFileSystemSlug(
+                            string.IsNullOrWhiteSpace(inputValue) ? defaultFolder : inputValue,
+                            fallback: defaultFolder,
+                            maxLength: 64);
+                        string exportDir = Path.Combine(baseRoot, folderName);
+                        runner.StartExport(sim, exportDir, Path.Combine(exportDir, "hbs-export.json"), showPopups: true);
+                    },
+                    defaultFolder,
+                    obscure: false,
+                    alphanumeric: false)
+                .SetInputCharacterLimit(64)
+                .Render();
         }
 
         /// <summary>
@@ -195,7 +185,7 @@ namespace MegaBrained
 
         private IEnumerator RunExportCoroutine(SimGameState sim, string exportDir, string jsonPath, bool showPopups)
         {
-            ModSettings settings = ModEntry.Settings ?? new ModSettings();
+            ModSettings settings = ModEntry.Settings;
             var portraitSummary = new PortraitExportSummary();
             SnapshotBuildResult buildResult = null;
             Exception fatalError = null;
@@ -226,14 +216,33 @@ namespace MegaBrained
 
             if (fatalError == null && buildResult != null && settings.ExportPortraits)
             {
-                yield return StartCoroutine(
-                    PortraitExporter.ExportPortraitsCoroutine(
-                        sim,
-                        buildResult.Snapshot,
-                        buildResult.PortraitTargets,
-                        exportDir,
-                        settings,
-                        portraitSummary));
+                // Stepped here rather than with StartCoroutine: Unity never resumes the outer coroutine when a nested
+                // one throws, which would leave _isExporting set and block every later export.
+                IEnumerator portraits = PortraitExporter.ExportPortraitsCoroutine(
+                    sim,
+                    buildResult.Snapshot,
+                    buildResult.PortraitTargets,
+                    exportDir,
+                    settings,
+                    portraitSummary);
+                while (true)
+                {
+                    try
+                    {
+                        if (!portraits.MoveNext())
+                        {
+                            break;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        ModEntry.LogError("Portrait export stopped early: " + ex);
+                        buildResult.Snapshot.Warnings.Add("Portrait export stopped early: " + ex.Message);
+                        break;
+                    }
+
+                    yield return portraits.Current;
+                }
             }
             else if (fatalError == null && buildResult != null)
             {
@@ -249,10 +258,12 @@ namespace MegaBrained
                     File.WriteAllText(tempPath, json, Utf8NoBom);
                     if (File.Exists(jsonPath))
                     {
-                        File.Delete(jsonPath);
+                        File.Replace(tempPath, jsonPath, destinationBackupFileName: null);
                     }
-
-                    File.Move(tempPath, jsonPath);
+                    else
+                    {
+                        File.Move(tempPath, jsonPath);
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -322,40 +333,19 @@ namespace MegaBrained
 
         private static string ResolveInteractiveExportRoot(ModSettings settings)
         {
-            if (settings != null && !string.IsNullOrWhiteSpace(settings.ExportDirectory))
-            {
-                string expanded = Environment.ExpandEnvironmentVariables(settings.ExportDirectory.Trim());
-                if (Path.IsPathRooted(expanded))
-                {
-                    return Path.GetFullPath(expanded);
-                }
-
-                string modDir = string.IsNullOrWhiteSpace(ModEntry.ModDirectory)
-                    ? Directory.GetCurrentDirectory()
-                    : ModEntry.ModDirectory;
-                return Path.GetFullPath(Path.Combine(modDir, expanded));
-            }
-
-            string defaultBase = string.IsNullOrWhiteSpace(ModEntry.ModDirectory)
-                ? Directory.GetCurrentDirectory()
-                : ModEntry.ModDirectory;
-            return Path.GetFullPath(Path.Combine(defaultBase, "exports"));
+            // Path.Combine keeps an absolute ExportDirectory as it is.
+            string configured = Environment.ExpandEnvironmentVariables(settings.ExportDirectory);
+            return Path.GetFullPath(
+                Path.Combine(ModEntry.ModDirectory, configured.Length == 0 ? "exports" : configured));
         }
 
         private static void ShowPopup(string title, string body, string buttonLabel)
         {
-            try
-            {
-                GenericPopupBuilder.Create(title, body)
-                    .AddButton(buttonLabel)
-                    .CancelOnEscape()
-                    .AddFader(null)
-                    .Render();
-            }
-            catch (Exception ex)
-            {
-                ModEntry.LogWarning($"Unable to display popup '{title}': {ex.Message}");
-            }
+            GenericPopupBuilder.Create(title, body)
+                .AddButton(buttonLabel)
+                .CancelOnEscape()
+                .AddFader(null)
+                .Render();
         }
     }
 }

@@ -31,13 +31,26 @@ namespace MegaBrained.Tests
 {
     public sealed class LastDropPairingTests
     {
+        private static List<DropPairingEntry> Pair(string[] units, string[] pilots)
+        {
+            var knownUnits = new HashSet<string> { "u-1", "u-2", "u-3", "u-4" };
+            var knownPilots = new Dictionary<string, string>
+            {
+                ["p-1"] = "p-1", ["p-2"] = "p-2", ["p-3"] = "p-3", ["p-4"] = "p-4"
+            };
+            var warnings = new List<string>();
+            List<DropPairingEntry> pairs = SnapshotHelpers.BuildLastDropPairing(units, pilots, knownUnits, knownPilots, warnings);
+            Assert.Empty(warnings);
+            return pairs;
+        }
+
         [Fact]
         public void BuildLastDropPairing_PairsMatchingSlotsAndPreservesOrder()
         {
             var units = new[] { "u-1", "u-2", "u-3", "u-4" };
             var pilots = new[] { "p-1", "p-2", "p-3", "p-4" };
 
-            List<DropPairingEntry> pairs = SnapshotHelpers.BuildLastDropPairing(units, pilots);
+            List<DropPairingEntry> pairs = Pair(units, pilots);
 
             Assert.Equal(4, pairs.Count);
             for (int i = 0; i < 4; i++)
@@ -54,7 +67,7 @@ namespace MegaBrained.Tests
             var units = new[] { "u-1", "", "u-3" };
             var pilots = new[] { "p-1", "   ", null, "p-4" };
 
-            List<DropPairingEntry> pairs = SnapshotHelpers.BuildLastDropPairing(units, pilots);
+            List<DropPairingEntry> pairs = Pair(units, pilots);
 
             Assert.Equal(3, pairs.Count);
             Assert.Equal(0, pairs[0].SlotIndex);
@@ -76,7 +89,7 @@ namespace MegaBrained.Tests
             var units = new[] { "u-1", "u-scrapped", "u-gone" };
             var pilots = new[] { "p-1", "p-2", "p-kia" };
             var knownUnits = new HashSet<string>(StringComparer.Ordinal) { "u-1" };
-            var knownPilots = new HashSet<string>(StringComparer.Ordinal) { "p-1", "p-2" };
+            var knownPilots = new Dictionary<string, string> { ["p-1"] = "p-1", ["p-2"] = "p-2" };
             var warnings = new List<string>();
 
             List<DropPairingEntry> pairs = SnapshotHelpers.BuildLastDropPairing(
@@ -120,9 +133,8 @@ namespace MegaBrained.Tests
                 units,
                 pilots,
                 knownUnits,
-                knownPilotGuids: null,
-                warnings: warnings,
-                pilotIdToGuid: pilotIdToGuid);
+                pilotIdToGuid,
+                warnings);
 
             Assert.Empty(warnings);
             Assert.Equal(3, pairs.Count);
@@ -134,7 +146,7 @@ namespace MegaBrained.Tests
         [Fact]
         public void BuildLastDropPairing_HandlesNullInputsSafely()
         {
-            List<DropPairingEntry> pairs = SnapshotHelpers.BuildLastDropPairing(null, null);
+            List<DropPairingEntry> pairs = Pair(null, null);
             Assert.Empty(pairs);
         }
     }

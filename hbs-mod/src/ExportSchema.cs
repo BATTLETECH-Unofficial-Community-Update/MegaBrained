@@ -81,7 +81,7 @@ namespace MegaBrained
         public string RuntimeKind { get; set; } = "unknown";
 
         [JsonProperty("exporterVersion")]
-        public string ExporterVersion { get; set; } = "0.1.0";
+        public string ExporterVersion { get; set; } = string.Empty;
 
         [JsonProperty("simGameMode")]
         public string SimGameMode { get; set; } = "INVALID_UNSET";

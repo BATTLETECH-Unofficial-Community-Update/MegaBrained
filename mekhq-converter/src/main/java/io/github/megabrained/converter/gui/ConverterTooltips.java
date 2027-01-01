@@ -156,7 +156,7 @@ public final class ConverterTooltips {
           "<p style='margin: 0 0 6px 0;'>Imports fallen pilots from your HBS Memorial Wall / Graveyard as "
                 + "KIA personnel in MekHQ.</p>"
                 + "<p style='margin: 0;'>Requires <code>\"IncludeGraveyard\": true</code> in the HBS mod's "
-                + "<code>settings.json</code> when exporting. Leave unchecked to import only active "
+                + "<code>mod.json</code> when exporting. Leave unchecked to import only active "
                 + "personnel.</p>");
 
     public static final String CONVERT_BUTTON = wrap(COMPACT_WIDTH_PX,

@@ -39,12 +39,13 @@ namespace MegaBrained
     public static class ModEntry
     {
         public const string HarmonyId = "io.github.megabrained.hbs";
-        public const string ModVersion = "0.1.0";
 
-        private static readonly object SyncRoot = new object();
+        /// <summary>
+        /// Version stamped on the assembly by the build, so exports always name the release that wrote them.
+        /// </summary>
+        public static readonly string ModVersion = typeof(ModEntry).Assembly.GetName().Version.ToString(3);
+
         private static readonly ILog Logger = HBS.Logging.Logger.GetLogger("MegaBrained", LogLevel.Log);
-
-        private static bool _initialized;
 
         public static ModSettings Settings { get; private set; } = new ModSettings();
 
@@ -55,22 +56,10 @@ namespace MegaBrained
         /// </summary>
         public static void Init(string modDirectory, string settingsJSON)
         {
-            lock (SyncRoot)
-            {
-                ModDirectory = string.IsNullOrWhiteSpace(modDirectory)
-                    ? Directory.GetCurrentDirectory()
-                    : Path.GetFullPath(modDirectory);
-
-                Settings = ModSettings.Load(ModDirectory, settingsJSON, LogWarning);
-
-                if (_initialized)
-                {
-                    LogWarning("Init called more than once; refreshed settings without re-patching.");
-                    return;
-                }
-
-                _initialized = true;
-            }
+            ModDirectory = string.IsNullOrWhiteSpace(modDirectory)
+                ? Directory.GetCurrentDirectory()
+                : Path.GetFullPath(modDirectory);
+            Settings = ModSettings.ParseJson(settingsJSON, LogWarning);
 
             try
             {
@@ -107,24 +96,12 @@ namespace MegaBrained
         /// </summary>
         internal static GameInstance TryGetGameInstance()
         {
-            try
-            {
-                if (!SceneSingletonBehavior<UnityGameInstance>.HasInstance)
-                {
-                    return null;
-                }
-
-                return UnityGameInstance.BattleTechGame;
-            }
-            catch
-            {
-                return null;
-            }
+            return SceneSingletonBehavior<UnityGameInstance>.HasInstance ? UnityGameInstance.BattleTechGame : null;
         }
 
         internal static void LogDebug(string message)
         {
-            if (Settings != null && Settings.DebugLogging)
+            if (Settings.DebugLogging)
             {
                 Logger.Log("[MegaBrained] " + message);
             }

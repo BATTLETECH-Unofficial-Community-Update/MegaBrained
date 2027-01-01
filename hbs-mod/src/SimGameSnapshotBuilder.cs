@@ -108,8 +108,6 @@ namespace MegaBrained
                 throw new ArgumentNullException(nameof(sim));
             }
 
-            settings ??= new ModSettings();
-
             var snapshot = new HbsExportSnapshot
             {
                 SchemaVersion = HbsExportSnapshot.CurrentSchemaVersion,
@@ -122,7 +120,7 @@ namespace MegaBrained
             snapshot.Source = BuildSourceInfo(sim, warnings);
             snapshot.Company = BuildCompanyInfo(sim, warnings);
             snapshot.Location = BuildLocationInfo(sim);
-            snapshot.Ship = BuildShipInfo(sim);
+            snapshot.Ship = BuildShipInfo(sim, warnings);
             snapshot.Reputation = BuildReputation(sim, warnings);
             snapshot.Personnel = BuildPersonnel(sim, settings, result.PortraitTargets, warnings);
             snapshot.Techs = BuildTechs(sim);
@@ -139,12 +137,12 @@ namespace MegaBrained
 
             var source = new SourceInfo
             {
-                GameVersion = ResolveGameVersion(isUcu7),
+                GameVersion = ReadOptional("game version", warnings, () => ResolveGameVersion(isUcu7)),
                 RuntimeKind = runtimeKind,
                 ExporterVersion = ModEntry.ModVersion,
                 SimGameMode = sim.SimGameMode.ToString(),
                 InstanceGuid = sim.InstanceGUID,
-                SaveName = ReadSaveName(sim),
+                SaveName = ReadOptional("save name", warnings, () => ReadSaveName(sim)),
                 Difficulty = BuildDifficultyInfo(sim, warnings),
                 Mods = CollectLoadedMods(warnings)
             };
@@ -152,75 +150,48 @@ namespace MegaBrained
             return source;
         }
 
-        private static string ResolveGameVersion(bool isUcu7)
+        /// <summary>
+        /// Reads a value the export can do without. A failure leaves it empty and adds a warning to the export.
+        /// </summary>
+        private static T ReadOptional<T>(string what, List<string> warnings, Func<T> read)
         {
             try
             {
-                if (isUcu7 && VersionInfoPortVersionProp != null)
-                {
-                    string portVersion = VersionInfoPortVersionProp.GetValue(null, null) as string;
-                    if (!string.IsNullOrWhiteSpace(portVersion))
-                    {
-                        string buildNum = VersionInfo.BuildNumber;
-                        if (!string.IsNullOrWhiteSpace(buildNum))
-                        {
-                            return $"UCU-{portVersion}-{buildNum}";
-                        }
-
-                        return $"UCU-{portVersion}";
-                    }
-                }
-
-                string release = VersionInfo.GetReleaseVersion();
-                if (!string.IsNullOrWhiteSpace(release))
-                {
-                    return release;
-                }
+                return read();
             }
-            catch
+            catch (Exception ex)
             {
-                // Fall back to Application.version below.
+                warnings.Add($"Unable to read {what}: {ex.Message}");
+                return default;
+            }
+        }
+
+        private static string ResolveGameVersion(bool isUcu7)
+        {
+            string portVersion = isUcu7 ? VersionInfoPortVersionProp?.GetValue(null, null) as string : null;
+            if (!string.IsNullOrWhiteSpace(portVersion))
+            {
+                string buildNum = VersionInfo.BuildNumber;
+                return string.IsNullOrWhiteSpace(buildNum) ? $"UCU-{portVersion}" : $"UCU-{portVersion}-{buildNum}";
             }
 
-            try
-            {
-                return Application.version;
-            }
-            catch
-            {
-                return null;
-            }
+            string release = VersionInfo.GetReleaseVersion();
+            return string.IsNullOrWhiteSpace(release) ? Application.version : release;
         }
 
         private static string ReadSaveName(SimGameState sim)
         {
-            try
-            {
-                if (SimSaveField?.GetValue(sim) is GameInstanceSave save && !string.IsNullOrWhiteSpace(save.SaveNameOverride))
-                {
-                    return save.SaveNameOverride.Trim();
-                }
-            }
-            catch
-            {
-                // Save name is optional metadata.
-            }
-
-            return null;
+            return SimSaveField?.GetValue(sim) is GameInstanceSave save && !string.IsNullOrWhiteSpace(save.SaveNameOverride)
+                ? save.SaveNameOverride.Trim()
+                : null;
         }
 
         private static DifficultyInfo BuildDifficultyInfo(SimGameState sim, List<string> warnings)
         {
-            var info = new DifficultyInfo();
-
-            try
+            var info = new DifficultyInfo
             {
-                info.IsIronman = sim.Constants?.Story != null && sim.IsIronmanCampaign;
-            }
-            catch
-            {
-                info.IsIronman = false;
-            }
+                IsIronman = sim.Constants?.Story != null && sim.IsIronmanCampaign
+            };
 
             try
             {
@@ -348,13 +319,13 @@ namespace MegaBrained
                     continue;
                 }
 
-                string name = ReadOptionalString(item, itemType, "Name");
+                string name = ReadOptionalString(item, "Name");
                 if (string.IsNullOrWhiteSpace(name) || !seenNames.Add(name))
                 {
                     continue;
                 }
 
-                string version = ReadOptionalString(item, itemType, "Version");
+                string version = ReadOptionalString(item, "Version");
                 target.Add(new ModInfo
                 {
                     Name = name,
@@ -365,7 +336,7 @@ namespace MegaBrained
 
         private static CompanyInfo BuildCompanyInfo(SimGameState sim, List<string> warnings)
         {
-            DateTime startDate = SafeGetCampaignStartDate(sim);
+            DateTime startDate = sim.GetCampaignStartDate();
             int daysPassed = Math.Max(0, sim.DaysPassed);
             DateTime currentDate = startDate.AddDays(daysPassed);
 
@@ -375,16 +346,7 @@ namespace MegaBrained
                 companyName = "Unknown Company";
             }
 
-            string factionId = null;
-            try
-            {
-                factionId = FactionEnumeration.GetPlayer1sMercUnitFactionValue()?.Name;
-            }
-            catch
-            {
-                factionId = null;
-            }
-
+            string factionId = FactionEnumeration.GetPlayer1sMercUnitFactionValue()?.Name;
             if (string.IsNullOrWhiteSpace(factionId))
             {
                 factionId = "MercenaryReviewBoard";
@@ -409,47 +371,11 @@ namespace MegaBrained
             return company;
         }
 
-        private static DateTime SafeGetCampaignStartDate(SimGameState sim)
-        {
-            try
-            {
-                return sim.GetCampaignStartDate();
-            }
-            catch
-            {
-                return new DateTime(3025, 1, 1);
-            }
-        }
-
         private static int ReadCompanyReputation(SimGameState sim)
         {
-            try
-            {
-                FactionValue mrb = FactionEnumeration.GetMercenaryReviewBoardFactionValue();
-                if (mrb != null && !mrb.IsInvalidUnset)
-                {
-                    return sim.GetRawReputation(mrb);
-                }
-            }
-            catch
-            {
-                // Fall back to direct CompanyStats lookup.
-            }
-
-            if (sim.CompanyStats != null)
-            {
-                if (sim.CompanyStats.ContainsStatistic("Reputation.MercenaryReviewBoard"))
-                {
-                    return ReadCompanyStatInt(sim, "Reputation.MercenaryReviewBoard");
-                }
-
-                if (sim.CompanyStats.ContainsStatistic(SimGameState.COMPANYSTAT_REPUTATION))
-                {
-                    return ReadCompanyStatInt(sim, SimGameState.COMPANYSTAT_REPUTATION);
-                }
-            }
-
-            return 0;
+            const string MrbStat = ReputationPrefix + "MercenaryReviewBoard";
+            return ReadStatIntOrFallback(
+                sim.CompanyStats, MrbStat, ReadCompanyStatInt(sim, SimGameState.COMPANYSTAT_REPUTATION));
         }
 
         private static HeraldryInfo BuildHeraldryInfo(HeraldryDef heraldry, DataManager dataManager, List<string> warnings)
@@ -539,48 +465,16 @@ namespace MegaBrained
             return location;
         }
 
-        private static ShipInfo BuildShipInfo(SimGameState sim)
+        private static ShipInfo BuildShipInfo(SimGameState sim, List<string> warnings)
         {
             string curDropship = sim.CurDropship.ToString();
-            string defId = null;
-            string defName = null;
 
-            try
-            {
-                object dropshipDef = CurDropshipDefProp?.GetValue(sim, null);
-                if (dropshipDef != null)
-                {
-                    object desc = dropshipDef.GetType().GetProperty("Description", AnyInstance)?.GetValue(dropshipDef, null);
-                    if (desc != null)
-                    {
-                        defId = desc.GetType().GetProperty("Id", AnyInstance)?.GetValue(desc, null) as string;
-                        defName = desc.GetType().GetProperty("Name", AnyInstance)?.GetValue(desc, null) as string;
-                    }
-                }
-            }
-            catch
-            {
-                // UCU DropshipDef metadata is optional on Retail 1.9.1.
-            }
-
-            int loanMonths = 0;
-            int loanPayment = 0;
-            try
-            {
-                if (ShipLoanMonthsProp?.GetValue(sim, null) is int lm)
-                {
-                    loanMonths = lm;
-                }
-
-                if (ShipLoanPaymentProp?.GetValue(sim, null) is int lp)
-                {
-                    loanPayment = lp;
-                }
-            }
-            catch
-            {
-                // Ship loans are UCU-only.
-            }
+            // UCU only: these members are missing on retail 1.9.1, where the reflection handles are null.
+            object description = ReadOptional("DropShip definition", warnings, () => ReadDropshipDescription(sim));
+            string defId = ReadOptionalString(description, "Id");
+            string defName = ReadOptionalString(description, "Name");
+            int loanMonths = ShipLoanMonthsProp?.GetValue(sim, null) as int? ?? 0;
+            int loanPayment = ShipLoanPaymentProp?.GetValue(sim, null) as int? ?? 0;
 
             var ship = new ShipInfo
             {
@@ -595,6 +489,12 @@ namespace MegaBrained
             };
 
             return ship;
+        }
+
+        private static object ReadDropshipDescription(SimGameState sim)
+        {
+            object dropshipDef = CurDropshipDefProp?.GetValue(sim, null);
+            return dropshipDef?.GetType().GetProperty("Description", AnyInstance)?.GetValue(dropshipDef, null);
         }
 
         private static List<ReputationEntry> BuildReputation(SimGameState sim, List<string> warnings)
@@ -627,7 +527,8 @@ namespace MegaBrained
                     {
                         FactionId = factionId,
                         RawValue = rawValue,
-                        HbsBand = SnapshotHelpers.ClassifyHbsReputationBand(rawValue)
+                        HbsBand = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(
+                            sim.GetReputation((float)rawValue).ToString().ToLowerInvariant())
                     });
                 }
 
@@ -734,19 +635,8 @@ namespace MegaBrained
             int bonusTactics = def?.BonusTactics ?? 0;
             int effTactics = ReadStatIntOrFallback(stats, Pilot.PILOTSTAT_TACTICS, def != null ? def.SkillTactics : baseTactics + bonusTactics);
 
-            string factionId = null;
-            try
-            {
-                FactionValue fv = desc?.FactionValue;
-                if (fv != null && !fv.IsInvalidUnset)
-                {
-                    factionId = fv.Name;
-                }
-            }
-            catch
-            {
-                factionId = null;
-            }
+            FactionValue faction = ReadOptional($"home faction of pilot '{guid}'", warnings, () => desc?.FactionValue);
+            string factionId = faction != null && !faction.IsInvalidUnset ? faction.Name : null;
 
             int? dateOfHire = null;
             if (stats != null && stats.ContainsStatistic(Pilot.PILOTSTAT_HIRE_DATE))
@@ -922,19 +812,7 @@ namespace MegaBrained
 
         private static Dictionary<int, VehicleDef> ReadVehicleDictionary(SimGameState sim, FieldInfo field)
         {
-            if (field == null)
-            {
-                return null;
-            }
-
-            try
-            {
-                return field.GetValue(sim) as Dictionary<int, VehicleDef>;
-            }
-            catch
-            {
-                return null;
-            }
+            return field?.GetValue(sim) as Dictionary<int, VehicleDef>;
         }
 
         private static void AppendMechBays(
@@ -1274,15 +1152,7 @@ namespace MegaBrained
 
             if (def is WeaponDef weaponDef)
             {
-                try
-                {
-                    category = weaponDef.WeaponCategoryValue?.Name;
-                }
-                catch
-                {
-                    category = null;
-                }
-
+                category = weaponDef.WeaponCategoryValue?.Name;
                 weaponSubType = weaponDef.WeaponSubType.ToString();
             }
             else if (def is AmmunitionBoxDef ammoBoxDef)
@@ -1326,52 +1196,33 @@ namespace MegaBrained
                 return null;
             }
 
-            try
+            switch (item.ComponentDefType)
             {
-                switch (item.ComponentDefType)
-                {
-                    case ComponentType.Weapon:
-                        return dataManager.WeaponDefs.TryGet(item.ComponentDefID, out WeaponDef w) ? w : null;
-                    case ComponentType.AmmunitionBox:
-                        return dataManager.AmmoBoxDefs.TryGet(item.ComponentDefID, out AmmunitionBoxDef a) ? a : null;
-                    case ComponentType.HeatSink:
-                        return dataManager.HeatSinkDefs.TryGet(item.ComponentDefID, out HeatSinkDef h) ? h : null;
-                    case ComponentType.JumpJet:
-                        return dataManager.JumpJetDefs.TryGet(item.ComponentDefID, out JumpJetDef j) ? j : null;
-                    case ComponentType.Upgrade:
-                        return dataManager.UpgradeDefs.TryGet(item.ComponentDefID, out UpgradeDef u) ? u : null;
-                    default:
-                        return null;
-                }
-            }
-            catch
-            {
-                return null;
+                case ComponentType.Weapon:
+                    return dataManager.WeaponDefs.TryGet(item.ComponentDefID, out WeaponDef w) ? w : null;
+                case ComponentType.AmmunitionBox:
+                    return dataManager.AmmoBoxDefs.TryGet(item.ComponentDefID, out AmmunitionBoxDef a) ? a : null;
+                case ComponentType.HeatSink:
+                    return dataManager.HeatSinkDefs.TryGet(item.ComponentDefID, out HeatSinkDef h) ? h : null;
+                case ComponentType.JumpJet:
+                    return dataManager.JumpJetDefs.TryGet(item.ComponentDefID, out JumpJetDef j) ? j : null;
+                case ComponentType.Upgrade:
+                    return dataManager.UpgradeDefs.TryGet(item.ComponentDefID, out UpgradeDef u) ? u : null;
+                default:
+                    return null;
             }
         }
 
         private static string ResolveAmmoCategoryIdReadOnly(AmmunitionBoxDef ammoBoxDef, DataManager dataManager)
         {
-            try
+            AmmunitionDef ammo = ammoBoxDef.Ammo;
+            if (ammo == null && dataManager?.AmmoDefs != null && !string.IsNullOrEmpty(ammoBoxDef.AmmoID))
             {
-                AmmunitionDef ammo = ammoBoxDef.Ammo;
-                if (ammo == null && dataManager?.AmmoDefs != null && !string.IsNullOrEmpty(ammoBoxDef.AmmoID))
-                {
-                    dataManager.AmmoDefs.TryGet(ammoBoxDef.AmmoID, out ammo);
-                }
-
-                AmmoCategoryValue cat = ammo?.AmmoCategoryValue;
-                if (cat != null && !cat.Is_NotSet)
-                {
-                    return cat.Name;
-                }
-            }
-            catch
-            {
-                // Ignore unmapped ammo categories.
+                dataManager.AmmoDefs.TryGet(ammoBoxDef.AmmoID, out ammo);
             }
 
-            return null;
+            AmmoCategoryValue category = ammo?.AmmoCategoryValue;
+            return category != null && !category.Is_NotSet ? category.Name : null;
         }
 
         private static MovementCapabilitiesDef ResolveMovementCap(
@@ -1427,9 +1278,8 @@ namespace MegaBrained
                 lastMechs,
                 lastPilots,
                 knownUnits,
-                knownPilotGuids: null,
-                warnings: warnings,
-                pilotIdToGuid: pilotIdToGuid);
+                pilotIdToGuid,
+                warnings);
         }
 
         private static List<string> CollectTags(params IEnumerable<string>[] sources)
@@ -1463,7 +1313,7 @@ namespace MegaBrained
 
         private static int ReadStatIntOrFallback(StatCollection stats, string statName, int fallback)
         {
-            if (stats == null || string.IsNullOrEmpty(statName) || !stats.ContainsStatistic(statName))
+            if (stats == null || !stats.ContainsStatistic(statName))
             {
                 return fallback;
             }
@@ -1474,60 +1324,41 @@ namespace MegaBrained
 
         private static bool ReadStatBoolOrFallback(StatCollection stats, string statName, bool fallback)
         {
-            if (stats == null || string.IsNullOrEmpty(statName) || !stats.ContainsStatistic(statName))
+            if (stats == null || !stats.ContainsStatistic(statName))
             {
                 return fallback;
             }
 
-            try
-            {
-                return stats.GetValue<bool>(statName);
-            }
-            catch
-            {
-                return fallback;
-            }
+            Statistic stat = stats.GetStatistic(statName);
+            return stat.ValueType() == typeof(bool) ? stat.Value<bool>() : fallback;
         }
 
         private static bool TryReadStatAsInt(Statistic stat, out int value)
         {
+            if (stat.ValueType() == typeof(int))
+            {
+                value = stat.Value<int>();
+                return true;
+            }
+
+            if (stat.ValueType() == typeof(float))
+            {
+                value = (int)Math.Round(stat.Value<float>());
+                return true;
+            }
+
             value = 0;
-            if (stat == null)
-            {
-                return false;
-            }
-
-            try
-            {
-                if (stat.ValueType() == typeof(int))
-                {
-                    value = stat.Value<int>();
-                    return true;
-                }
-
-                if (stat.ValueType() == typeof(float))
-                {
-                    value = (int)Math.Round(stat.Value<float>());
-                    return true;
-                }
-
-                string raw = stat.CurrentValue?.ToString();
-                if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed))
-                {
-                    value = parsed;
-                    return true;
-                }
-            }
-            catch
-            {
-                // Ignore incompatible statistic types.
-            }
-
             return false;
         }
 
-        private static string ReadOptionalString(object obj, Type type, string memberName)
+        private static string ReadOptionalString(object obj, string memberName)
         {
+            if (obj == null)
+            {
+                return null;
+            }
+
+            Type type = obj.GetType();
             PropertyInfo prop = type.GetProperty(memberName, AnyInstance);
             if (prop != null && prop.PropertyType == typeof(string))
             {

@@ -164,7 +164,7 @@ namespace MegaBrained.Tests
                     {
                         FactionId = "Davion",
                         RawValue = 45,
-                        HbsBand = SnapshotHelpers.ClassifyHbsReputationBand(45)
+                        HbsBand = "Friendly"
                     }
                 },
                 Personnel = new List<PersonnelEntry>
