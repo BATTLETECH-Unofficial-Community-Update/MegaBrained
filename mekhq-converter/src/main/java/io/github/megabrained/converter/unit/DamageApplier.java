@@ -42,6 +42,8 @@ import java.util.Objects;
 import io.github.megabrained.converter.model.UnitInfo;
 import jakarta.annotation.Nullable;
 import megamek.common.CriticalSlot;
+import megamek.common.equipment.AmmoType;
+import megamek.common.equipment.EquipmentType;
 import megamek.common.equipment.IArmorState;
 import megamek.common.equipment.Mounted;
 import megamek.common.units.Entity;
@@ -147,7 +149,7 @@ public final class DamageApplier {
                 continue;
             }
             String mappedName = equipmentResolver.resolveEquipmentName(item, dominantLrmAmmo, dominantSrmAmmo);
-            Mounted<?> match = findMatchingEquipment(entity, loc, mappedName, item.uiName());
+            Mounted<?> match = findMatchingEquipment(entity, loc, mappedName, item);
             if (match != null) {
                 destroyMounted(entity, match);
                 notes.add("Destroyed " + match.getName() + " (" + entity.getLocationAbbr(loc) + ")");
@@ -221,21 +223,33 @@ public final class DamageApplier {
         }
     }
 
+    /**
+     * Finds the intact mount that stands for {@code item}: the exact equipment if the location has it, otherwise one
+     * with a similar name. Ammunition never stands in for a weapon, or the other way round.
+     */
     private static @Nullable Mounted<?> findMatchingEquipment(
-          Entity entity, int loc, @Nullable String mappedName, @Nullable String uiName) {
-        String normMapped = normalize(mappedName);
-        String normUi = normalize(uiName);
-        for (Mounted<?> m : entity.getEquipment()) {
-            if ((m.getLocation() != loc) || m.isDestroyed()) {
-                continue;
+          Entity entity, int loc, @Nullable String mappedName, UnitInfo.InventoryItem item) {
+        List<Mounted<?>> candidates = new ArrayList<>();
+        for (Mounted<?> mounted : entity.getEquipment()) {
+            if ((mounted.getLocation() == loc) && !mounted.isDestroyed()) {
+                candidates.add(mounted);
             }
-            String internal = normalize(m.getType().getInternalName());
-            String display = normalize(m.getName());
-            if (!normMapped.isEmpty() && (internal.equals(normMapped) || display.equals(normMapped))) {
-                return m;
+        }
+
+        EquipmentType mappedType = (mappedName == null) ? null : EquipmentType.get(mappedName);
+        for (Mounted<?> mounted : candidates) {
+            if (mounted.getType() == mappedType) {
+                return mounted;
             }
-            if (!normUi.isEmpty() && (display.contains(normUi) || normUi.contains(display))) {
-                return m;
+        }
+
+        boolean isAmmo = "AmmunitionBox".equalsIgnoreCase(item.componentDefType());
+        String hbsName = normalize(item.uiName());
+        for (Mounted<?> mounted : candidates) {
+            String name = normalize(mounted.getName());
+            if ((isAmmo == (mounted.getType() instanceof AmmoType)) && !hbsName.isEmpty() && !name.isEmpty()
+                  && (name.contains(hbsName) || hbsName.contains(name))) {
+                return mounted;
             }
         }
         return null;

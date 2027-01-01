@@ -39,53 +39,54 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import io.github.megabrained.converter.mapping.MappingTables;
 import io.github.megabrained.converter.model.UnitInfo;
 import jakarta.annotation.Nullable;
 import megamek.common.CriticalSlot;
+import megamek.common.TechConstants;
+import megamek.common.equipment.Engine;
 import megamek.common.equipment.EquipmentType;
 import megamek.common.equipment.WeaponType;
+import megamek.common.loaders.EntityLoadingException;
 import megamek.common.loaders.MekFileParser;
 import megamek.common.loaders.MtfFile;
 import megamek.common.units.BipedMek;
-import megamek.common.units.Entity;
 import megamek.common.units.Mek;
+import megamek.common.verifier.TestMek;
+import megamek.common.verifier.TestXMLOption;
 import megamek.logging.MMLogger;
 
 /**
- * Generates and parser-validates MegaMek {@code .mtf} files for refitted or custom HBS BattleMeks, converting HBS 5x
- * armor values to tabletop scale and packing mapped weapons, ammunition, heat sinks, and jump jets into critical slots.
+ * Generates and parser-validates MegaMek {@code .mtf} files for refitted or custom HBS BattleMeks.
+ *
+ * <p>The file starts as MegaMek's own {@link Mek#getMtf()} text for the stock Mek, so its leg layout, tech base, engine,
+ * structure, armor type, cockpit, gyro and quirks carry over. Only what the player can change in HBS is replaced: armor
+ * points, heat sinks, jump jets, and the weapons and equipment in the critical slots.</p>
  */
 public final class CustomMtfBuilder {
     private static final MMLogger LOGGER = MMLogger.create(CustomMtfBuilder.class);
 
     private static final int MAX_HEAD_ARMOR = 9;
-    private static final int STANDARD_SLOTS = 12;
-    private static final int COMPACT_SLOTS = 6;
+    private static final int MTF_ROWS_PER_LOCATION = 12;
     private static final int ENGINE_BASE_HEATSINKS = 10;
 
     private static final int[] HBS_WALK_THRESHOLDS = { 95, 120, 145, 170, 195, 220 };
     private static final int[] HBS_WALK_MPS = { 3, 4, 5, 6, 7, 8 };
 
-    private static final int[] LOCATION_ORDER = {
-        Mek.LOC_LEFT_ARM,
-        Mek.LOC_RIGHT_ARM,
-        Mek.LOC_LEFT_TORSO,
-        Mek.LOC_RIGHT_TORSO,
-        Mek.LOC_CENTER_TORSO,
-        Mek.LOC_HEAD,
-        Mek.LOC_LEFT_LEG,
-        Mek.LOC_RIGHT_LEG
-    };
-
-    private static final int[] HEATSINK_SPILL_ORDER = {
+    private static final int[] SPILL_ORDER = {
         Mek.LOC_LEFT_TORSO,
         Mek.LOC_RIGHT_TORSO,
         Mek.LOC_LEFT_LEG,
@@ -96,26 +97,22 @@ public final class CustomMtfBuilder {
         Mek.LOC_HEAD
     };
 
-    private static final Map<Integer, int[]> TABLETOP_IS_BY_TONNAGE = Map.ofEntries(
-          // { HD, CT, LT/RT, LA/RA, LL/RL }
-          Map.entry(20, new int[] { 3, 6, 5, 3, 4 }),
-          Map.entry(25, new int[] { 3, 8, 6, 4, 6 }),
-          Map.entry(30, new int[] { 3, 10, 7, 5, 7 }),
-          Map.entry(35, new int[] { 3, 11, 8, 6, 8 }),
-          Map.entry(40, new int[] { 3, 12, 10, 6, 10 }),
-          Map.entry(45, new int[] { 3, 14, 11, 7, 11 }),
-          Map.entry(50, new int[] { 3, 16, 12, 8, 12 }),
-          Map.entry(55, new int[] { 3, 18, 13, 9, 13 }),
-          Map.entry(60, new int[] { 3, 20, 14, 10, 14 }),
-          Map.entry(65, new int[] { 3, 21, 15, 10, 15 }),
-          Map.entry(70, new int[] { 3, 22, 15, 11, 15 }),
-          Map.entry(75, new int[] { 3, 23, 16, 12, 16 }),
-          Map.entry(80, new int[] { 3, 25, 17, 13, 17 }),
-          Map.entry(85, new int[] { 3, 27, 18, 14, 18 }),
-          Map.entry(90, new int[] { 3, 29, 19, 15, 19 }),
-          Map.entry(95, new int[] { 3, 30, 20, 16, 20 }),
-          Map.entry(100, new int[] { 3, 31, 21, 17, 21 })
-    );
+    // Facts about the stock variant, or equipment that the HBS inventory replaces
+    private static final Set<String> STOCK_ONLY_LINES = Set.of(
+          MtfFile.REFIT_FROM_UUID,
+          MtfFile.MUL_ID,
+          MtfFile.PUBLISHED,
+          MtfFile.WEAPON_QUIRK,
+          MtfFile.NO_CRIT,
+          MtfFile.AVAILABILITY,
+          MtfFile.MISSION_ROLES);
+
+    private static final Pattern MECH_ENGINEER_ENGINE =
+          Pattern.compile("^emod_engine_\\D*(\\d+)", Pattern.CASE_INSENSITIVE);
+
+    private static final String SINGLE_HEAT_SINK = "Heat Sink";
+    private static final String IS_DOUBLE_HEAT_SINK = "ISDoubleHeatSink";
+    private static final String CLAN_DOUBLE_HEAT_SINK = "CLDoubleHeatSink";
 
     private final MappingTables.EquipmentMapTable equipmentTable;
 
@@ -146,161 +143,166 @@ public final class CustomMtfBuilder {
           @Nullable Path externalUserDir,
           int campaignYear) {
         List<String> notes = new ArrayList<>();
+        List<String> warnings = new ArrayList<>();
+        Mek base = (stockMek != null) ? stockMek : createBlankMek(unit, campaignYear);
+
+        boolean useDoubleHeatSinks = hasDoubleHeatSinks(unit.inventory());
+        String heatSinkName = SINGLE_HEAT_SINK;
+        if (useDoubleHeatSinks) {
+            heatSinkName = base.isClan() ? CLAN_DOUBLE_HEAT_SINK : IS_DOUBLE_HEAT_SINK;
+        }
+        String dominantLrmAmmo = detectDominantMissileAmmo(unit.inventory(), true);
+        String dominantSrmAmmo = detectDominantMissileAmmo(unit.inventory(), false);
+
+        Map<Integer, List<String>> slotsByLoc = systemSlots(base);
+        List<String> weaponLines = new ArrayList<>();
+        int jumpJetCount = 0;
+        int mountedHeatSinkCount = 0;
+        // MegaMek has no introductory rules level for Clan units
+        int rulesLevel = (useDoubleHeatSinks || base.isClan()) ? 2 : 1;
+
+        for (UnitInfo.InventoryItem item : unit.inventory()) {
+            if (isIgnoredUpgrade(item.componentDefId())) {
+                notes.add("Skipped HBS upgrade '" + item.componentDefId() + "' (no direct tabletop slot)");
+                continue;
+            }
+
+            String equipmentName = resolveEquipmentName(item, dominantLrmAmmo, dominantSrmAmmo);
+            if (equipmentName == null) {
+                return BuildResult.failure("Unmapped equipment '" + item.componentDefId() + "' ("
+                      + item.componentDefType() + ") in " + item.mountedLocation(), notes);
+            }
+            boolean isHeatSink = "HeatSink".equalsIgnoreCase(item.componentDefType())
+                  || SINGLE_HEAT_SINK.equalsIgnoreCase(equipmentName)
+                  || IS_DOUBLE_HEAT_SINK.equalsIgnoreCase(equipmentName);
+            if (isHeatSink) {
+                mountedHeatSinkCount++;
+                equipmentName = heatSinkName;
+            } else if ("JumpJet".equalsIgnoreCase(item.componentDefType())) {
+                jumpJetCount++;
+            }
+
+            EquipmentType equipment = EquipmentType.get(equipmentName);
+            if (equipment == null) {
+                return BuildResult.failure("MegaMek has no equipment named '" + equipmentName + "' (from '"
+                      + item.componentDefId() + "')", notes);
+            }
+            int location = mapHbsLocation(item.mountedLocation());
+            if (location < 0) {
+                return BuildResult.failure("Unknown HBS mounted location '" + item.mountedLocation() + "'", notes);
+            }
+
+            int slotsNeeded = Math.max(1, equipment.getNumCriticalSlots(base));
+            boolean placed = placeInLocation(base, slotsByLoc, location, equipmentName, slotsNeeded)
+                  || (isHeatSink && placeAnywhere(base, slotsByLoc, equipmentName, slotsNeeded));
+            if (!placed) {
+                return BuildResult.failure("No room for '" + equipmentName + "' (" + slotsNeeded + " slots) in "
+                      + base.getLocationName(location), notes);
+            }
+            if (equipment instanceof WeaponType) {
+                weaponLines.add(equipment.getName() + ", " + base.getLocationName(location));
+                if (equipment.getTechLevel(base.getYear()) > 1) {
+                    rulesLevel = 2;
+                }
+            }
+        }
+
+        // The engine holds rating / 25 heat sinks (10 at most). The rest of the free base heat sinks need slots.
+        int totalHeatSinks = ENGINE_BASE_HEATSINKS + mountedHeatSinkCount;
+        int engineHeatSinks = Math.min(ENGINE_BASE_HEATSINKS, base.getEngine().getRating() / 25);
+        int heatSinkSlots = EquipmentType.get(heatSinkName).getNumCriticalSlots(base);
+        for (int i = engineHeatSinks; i < ENGINE_BASE_HEATSINKS; i++) {
+            if (!placeAnywhere(base, slotsByLoc, heatSinkName, heatSinkSlots)) {
+                return BuildResult.failure("No room for the heat sinks that don't fit in the engine", notes);
+            }
+        }
+
+        boolean keepsStockMaterials = placeStructureAndArmorSlots(base, slotsByLoc);
+        if (!keepsStockMaterials) {
+            warnings.add("No room for the stock structure or armor slots; built with standard structure and armor");
+        }
+
+        Map<String, String> changedLines = new HashMap<>(armorLines(unit, base));
+        changedLines.put(MtfFile.GENERATOR, "MegaBrained hbs2mekhq");
+        changedLines.put(MtfFile.SOURCE, "MegaBrained HBS BattleTech Export");
+        changedLines.put(MtfFile.MYOMER, "Standard");
+        changedLines.put(MtfFile.JUMP_MP, String.valueOf(jumpJetCount));
+        changedLines.put(MtfFile.HEAT_SINKS, totalHeatSinks + " " + heatSinkTypeName(heatSinkName));
+        if (!keepsStockMaterials) {
+            changedLines.put(MtfFile.STRUCTURE, "Standard");
+            changedLines.put(MtfFile.ARMOR, "Standard");
+        }
+
         try {
-            int tonnage = resolveTonnage(unit, stockMek);
-            int walkMp = resolveWalkMp(unit, stockMek);
-            int engineRating = resolveEngineRating(unit, stockMek, tonnage, walkMp);
-            String engineName = resolveEngineName(stockMek, engineRating);
-            String chassis = resolveChassisName(unit, stockMek);
-            String model = resolveCustomModelName(unit, stockMek);
-            String techBase = ((stockMek != null) && stockMek.isClan()) ? "Clan" : "Inner Sphere";
-            int era = (stockMek != null) ? Math.max(stockMek.getYear(), 2400) : Math.max(campaignYear, 3025);
-
-            // Detect double heat sinks and dominant missile launcher sizes for generic HBS ammo mapping
-            boolean useDoubleHeatSinks = hasDoubleHeatSinks(unit.inventory());
-            String dominantLrmAmmo = detectDominantMissileAmmo(unit.inventory(), true);
-            String dominantSrmAmmo = detectDominantMissileAmmo(unit.inventory(), false);
-
-            // Build per-location fixed system slots
-            Map<Integer, List<String>> slotsByLoc = initializeFixedSlots(stockMek);
-
-            // Track weapons summary, jump jets, and external heat sinks
-            List<WeaponSummaryEntry> weaponSummary = new ArrayList<>();
-            int jumpJetCount = 0;
-            int mountedHeatSinkCount = 0;
-
-            Entity critProbeEntity = (stockMek != null) ? stockMek : new BipedMek();
-            int rulesLevel = useDoubleHeatSinks ? 2 : 1;
-
-            for (UnitInfo.InventoryItem item : unit.inventory()) {
-                if (isIgnoredUpgrade(item.componentDefId())) {
-                    notes.add("Skipped HBS upgrade '" + item.componentDefId() + "' (no direct tabletop slot)");
-                    continue;
-                }
-
-                String mmEquipName = resolveEquipmentName(item, dominantLrmAmmo, dominantSrmAmmo);
-                if (mmEquipName == null) {
-                    return BuildResult.failure(
-                          "Unmapped equipment '" + item.componentDefId()
-                                + "' (" + item.componentDefType() + ") in " + item.mountedLocation(),
-                          notes);
-                }
-
-                EquipmentType eqType = EquipmentType.get(mmEquipName);
-                if (eqType == null) {
-                    return BuildResult.failure(
-                          "MegaMek EquipmentType not found for mapped name '" + mmEquipName
-                                + "' (from '" + item.componentDefId() + "')",
-                          notes);
-                }
-
-                int loc = mapHbsLocation(item.mountedLocation());
-                if (loc < 0) {
-                    return BuildResult.failure(
-                          "Unknown HBS mounted location '" + item.mountedLocation() + "'", notes);
-                }
-
-                if ("JumpJet".equalsIgnoreCase(item.componentDefType())
-                      || "Jump Jet".equalsIgnoreCase(mmEquipName)) {
-                    jumpJetCount++;
-                } else if ("HeatSink".equalsIgnoreCase(item.componentDefType())
-                      || "Heat Sink".equalsIgnoreCase(mmEquipName)
-                      || "ISDoubleHeatSink".equalsIgnoreCase(mmEquipName)) {
-                    mountedHeatSinkCount++;
-                    // Normalize all heat sinks to the chassis heat sink type
-                    mmEquipName = useDoubleHeatSinks ? "ISDoubleHeatSink" : "Heat Sink";
-                    eqType = EquipmentType.get(mmEquipName);
-                }
-
-                int critsNeeded = Math.max(1, eqType.getNumCriticalSlots(critProbeEntity));
-                if (!placeItemInLocation(slotsByLoc, loc, mmEquipName, critsNeeded,
-                      "Heat Sink".equals(mmEquipName) || "ISDoubleHeatSink".equals(mmEquipName))) {
-                    return BuildResult.failure(
-                          "Critical slot overflow placing '" + mmEquipName + "' (" + critsNeeded
-                                + " slots) in " + locationHeader(loc),
-                          notes);
-                }
-
-                if (eqType instanceof WeaponType) {
-                    weaponSummary.add(new WeaponSummaryEntry(eqType.getName(), locationHeader(loc)));
-                    if (eqType.getTechLevel(era) > 1) {
-                        rulesLevel = Math.max(rulesLevel, 2);
-                    }
-                }
-            }
-
-            // Fusion engines integrate engineRating / 25 heat sinks (capped at 10); any remaining base heat sinks
-            // must be placed into critical slots so MtfFile matches total heat sink count.
-            int totalHeatSinks = ENGINE_BASE_HEATSINKS + mountedHeatSinkCount;
-            int engineIntegrated = Math.min(ENGINE_BASE_HEATSINKS, engineRating / 25);
-            int requiredCritHeatSinks = Math.max(0, totalHeatSinks - engineIntegrated);
-            int extraBaseHeatSinksToPlace = Math.max(0, requiredCritHeatSinks - mountedHeatSinkCount);
-            String hsCritName = useDoubleHeatSinks ? "ISDoubleHeatSink" : "Heat Sink";
-            int hsCrits = useDoubleHeatSinks ? 3 : 1;
-
-            for (int i = 0; i < extraBaseHeatSinksToPlace; i++) {
-                if (!placeSpillItem(slotsByLoc, hsCritName, hsCrits)) {
-                    return BuildResult.failure(
-                          "Critical slot overflow placing engine-overflow heat sink (" + hsCritName + ")",
-                          notes);
-                }
-            }
-
-            // Convert HBS 5x armor to tabletop values clamped to tabletop location maximums
-            ArmorPlan armorPlan = convertArmor(unit, stockMek, tonnage);
-
-            String mtfText = renderMtf(
-                  chassis,
-                  model,
-                  techBase,
-                  era,
-                  rulesLevel,
-                  tonnage,
-                  engineName,
-                  totalHeatSinks,
-                  useDoubleHeatSinks,
-                  walkMp,
-                  jumpJetCount,
-                  armorPlan,
-                  weaponSummary,
-                  slotsByLoc);
-
-            String safeFileName = sanitizeMtfFilename(chassis + " " + model) + ".mtf";
-            Path mekfilesDir = outputUserDataDir.resolve("data").resolve("mekfiles");
-            Files.createDirectories(mekfilesDir);
-            Path mtfPath = mekfilesDir.resolve(safeFileName);
-            Files.writeString(mtfPath, mtfText, StandardCharsets.UTF_8);
-
-            // Validate by parsing back through MegaMek's MekFileParser
-            Entity parsed;
-            try {
-                parsed = new MekFileParser(mtfPath.toFile()).getEntity();
-            } catch (Exception ex) {
-                Files.deleteIfExists(mtfPath);
-                return BuildResult.failure(
-                      "MekFileParser rejected generated MTF '" + safeFileName + "': " + ex.getMessage(),
-                      notes);
-            }
-
-            if (!(parsed instanceof Mek parsedMek)) {
-                Files.deleteIfExists(mtfPath);
-                return BuildResult.failure(
-                      "MekFileParser returned non-Mek or null entity for '" + safeFileName + "'",
-                      notes);
-            }
-
-            if (externalUserDir != null) {
-                Path extMekfiles = externalUserDir.resolve("data").resolve("mekfiles");
-                Files.createDirectories(extMekfiles);
-                Files.writeString(extMekfiles.resolve(safeFileName), mtfText, StandardCharsets.UTF_8);
-            }
-
-            LOGGER.info("Generated and validated custom MTF '{}' ({}t, {} weapons)",
-                  safeFileName, tonnage, weaponSummary.size());
-            return BuildResult.success(parsedMek, mtfPath, safeFileName, notes);
+            return writeAndValidate(unit, base, changedLines, rulesLevel, weaponLines, slotsByLoc,
+                  outputUserDataDir, externalUserDir, notes, warnings);
         } catch (IOException ex) {
             return BuildResult.failure("I/O error writing custom MTF: " + ex.getMessage(), notes);
         }
+    }
+
+    private static BuildResult writeAndValidate(
+          UnitInfo unit,
+          Mek base,
+          Map<String, String> changedLines,
+          int rulesLevel,
+          List<String> weaponLines,
+          Map<Integer, List<String>> slotsByLoc,
+          Path outputUserDataDir,
+          @Nullable Path externalUserDir,
+          List<String> notes,
+          List<String> warnings) throws IOException {
+        Path mekfilesDir = outputUserDataDir.resolve("data").resolve("mekfiles");
+        Path externalMekfilesDir = (externalUserDir == null)
+              ? null : externalUserDir.resolve("data").resolve("mekfiles");
+
+        // An earlier conversion's campaign loads its refits from these files, so a different refit gets a new name
+        String fileName;
+        String mtfText;
+        int revision = 1;
+        do {
+            String model = base.getModel() + " (HBS-" + shortUnitTag(unit.guid(), unit.baySlot())
+                  + ((revision == 1) ? "" : ("." + revision)) + ")";
+            String fullName = base.getChassis() + " " + model;
+            changedLines.put(MtfFile.MODEL, model);
+            changedLines.put(MtfFile.UUID,
+                  UUID.nameUUIDFromBytes(fullName.getBytes(StandardCharsets.UTF_8)).toString());
+            fileName = sanitizeMtfFilename(fullName) + ".mtf";
+            mtfText = renderMtf(base, changedLines, rulesLevel, weaponLines, slotsByLoc);
+            revision++;
+        } while (holdsOtherUnit(mekfilesDir.resolve(fileName), mtfText)
+              || ((externalMekfilesDir != null)
+                    && holdsOtherUnit(externalMekfilesDir.resolve(fileName), mtfText)));
+
+        Files.createDirectories(mekfilesDir);
+        Path mtfPath = mekfilesDir.resolve(fileName);
+        Files.writeString(mtfPath, mtfText);
+
+        Mek parsedMek;
+        try {
+            parsedMek = (Mek) new MekFileParser(mtfPath.toFile()).getEntity();
+        } catch (EntityLoadingException ex) {
+            Files.delete(mtfPath);
+            return BuildResult.failure(
+                  "MekFileParser rejected generated MTF '" + fileName + "': " + ex.getMessage(), notes);
+        }
+
+        double weight = new TestMek(parsedMek, new TestXMLOption(), null).calculateWeight();
+        if (weight > parsedMek.getWeight()) {
+            warnings.add(String.format(Locale.ROOT,
+                  "Weighs %.1f tons by tabletop rules, over its %.0f-ton limit", weight, parsedMek.getWeight()));
+        }
+
+        if (externalMekfilesDir != null) {
+            Files.createDirectories(externalMekfilesDir);
+            Files.writeString(externalMekfilesDir.resolve(fileName), mtfText);
+        }
+        LOGGER.info("Generated and validated custom MTF '{}' ({} weapons)", fileName, weaponLines.size());
+        return BuildResult.success(parsedMek, mtfPath, fileName, notes, warnings);
+    }
+
+    private static boolean holdsOtherUnit(Path file, String mtfText) throws IOException {
+        return Files.exists(file) && !Files.readString(file).equals(mtfText);
     }
 
     /**
@@ -458,320 +460,227 @@ public final class CustomMtfBuilder {
         };
     }
 
-    private static Map<Integer, List<String>> initializeFixedSlots(@Nullable Mek stockMek) {
-        Map<Integer, List<String>> slots = new LinkedHashMap<>();
-        for (int loc : LOCATION_ORDER) {
-            slots.put(loc, new ArrayList<>());
-        }
+    /**
+     * Lists the engine, gyro, cockpit and actuator slots of each location, which items are then added after.
+     */
+    private static Map<Integer, List<String>> systemSlots(Mek mek) {
+        return slotNames(mek, critical -> critical.getType() == CriticalSlot.TYPE_SYSTEM);
+    }
 
-        if (stockMek != null) {
-            for (int loc : LOCATION_ORDER) {
-                List<String> locSlots = slots.get(loc);
-                int maxSlots = stockMek.getNumberOfCriticalSlots(loc);
-                for (int s = 0; s < maxSlots; s++) {
-                    CriticalSlot cs = stockMek.getCritical(loc, s);
-                    if ((cs != null) && (cs.getType() == CriticalSlot.TYPE_SYSTEM)) {
-                        String sysName = stockMek.getSystemName(cs.getIndex());
-                        locSlots.add(sysName);
-                    }
+    /**
+     * Lists the slots that pass {@code filter} in each location, named as MegaMek itself writes them to an MTF file.
+     */
+    private static Map<Integer, List<String>> slotNames(Mek mek, Predicate<CriticalSlot> filter) {
+        List<String> mtf = mek.getMtf().lines().toList();
+        Map<Integer, List<String>> slots = new LinkedHashMap<>();
+        for (int location : MtfFile.locationOrder) {
+            if (location >= mek.locations()) {
+                continue;
+            }
+            int firstRow = mtf.indexOf(mek.getLocationName(location) + ":") + 1;
+            List<String> names = new ArrayList<>();
+            for (int slot = 0; slot < mek.getNumberOfCriticalSlots(location); slot++) {
+                CriticalSlot critical = mek.getCritical(location, slot);
+                if ((critical != null) && filter.test(critical)) {
+                    names.add(mtf.get(firstRow + slot));
                 }
             }
-        } else {
-            // Standard BipedMek fixed system slots
-            slots.get(Mek.LOC_LEFT_ARM).addAll(
-                  List.of("Shoulder", "Upper Arm Actuator", "Lower Arm Actuator", "Hand Actuator"));
-            slots.get(Mek.LOC_RIGHT_ARM).addAll(
-                  List.of("Shoulder", "Upper Arm Actuator", "Lower Arm Actuator", "Hand Actuator"));
-            slots.get(Mek.LOC_CENTER_TORSO).addAll(List.of(
-                  "Fusion Engine", "Fusion Engine", "Fusion Engine",
-                  "Gyro", "Gyro", "Gyro", "Gyro",
-                  "Fusion Engine", "Fusion Engine", "Fusion Engine"));
-            slots.get(Mek.LOC_HEAD).addAll(List.of(
-                  "Life Support", "Sensors", "Cockpit", "Sensors", "Life Support"));
-            slots.get(Mek.LOC_LEFT_LEG).addAll(
-                  List.of("Hip", "Upper Leg Actuator", "Lower Leg Actuator", "Foot Actuator"));
-            slots.get(Mek.LOC_RIGHT_LEG).addAll(
-                  List.of("Hip", "Upper Leg Actuator", "Lower Leg Actuator", "Foot Actuator"));
+            slots.put(location, names);
         }
         return slots;
     }
 
-    private static boolean placeItemInLocation(
-          Map<Integer, List<String>> slotsByLoc,
-          int loc,
-          String critName,
-          int critsNeeded,
-          boolean allowSpill) {
-        List<String> target = slotsByLoc.get(loc);
-        int cap = maxSlotsForLocation(loc);
-
-        // If an arm weapon needs 1-2 extra slots, drop Hand Actuator / Lower Arm Actuator per BattleTech rules
-        if (((loc == Mek.LOC_LEFT_ARM) || (loc == Mek.LOC_RIGHT_ARM))
-              && (target.size() + critsNeeded > cap)) {
-            if (target.remove("Hand Actuator") && (target.size() + critsNeeded > cap)) {
-                target.remove("Lower Arm Actuator");
+    /**
+     * Places the slots that the stock structure and armor types take up (Endo Steel, Ferro-Fibrous and similar).
+     *
+     * @return {@code false}, leaving {@code slotsByLoc} unchanged, if the refit has no room for them
+     */
+    private static boolean placeStructureAndArmorSlots(Mek mek, Map<Integer, List<String>> slotsByLoc) {
+        Map<Integer, List<String>> trial = new LinkedHashMap<>();
+        slotsByLoc.forEach((location, slots) -> trial.put(location, new ArrayList<>(slots)));
+        Map<Integer, List<String>> materials = slotNames(mek, critical -> (critical.getMount() != null)
+              && (EquipmentType.isStructureType(critical.getMount().getType())
+                    || EquipmentType.isArmorType(critical.getMount().getType())));
+        for (Map.Entry<Integer, List<String>> entry : materials.entrySet()) {
+            for (String material : entry.getValue()) {
+                if (!placeInLocation(mek, trial, entry.getKey(), material, 1)
+                      && !placeAnywhere(mek, trial, material, 1)) {
+                    return false;
+                }
             }
         }
-
-        if (target.size() + critsNeeded <= cap) {
-            for (int i = 0; i < critsNeeded; i++) {
-                target.add(critName);
-            }
-            return true;
-        }
-        return allowSpill && placeSpillItem(slotsByLoc, critName, critsNeeded);
+        slotsByLoc.putAll(trial);
+        return true;
     }
 
-    private static boolean placeSpillItem(Map<Integer, List<String>> slotsByLoc, String critName, int critsNeeded) {
-        for (int loc : HEATSINK_SPILL_ORDER) {
-            List<String> target = slotsByLoc.get(loc);
-            if (target.size() + critsNeeded <= maxSlotsForLocation(loc)) {
-                for (int i = 0; i < critsNeeded; i++) {
-                    target.add(critName);
-                }
+    private static boolean placeInLocation(
+          Mek mek, Map<Integer, List<String>> slotsByLoc, int location, String name, int slotsNeeded) {
+        List<String> slots = slotsByLoc.get(location);
+        int capacity = mek.getNumberOfCriticalSlots(location);
+
+        // An arm weapon that needs the room replaces the hand and then the lower arm actuator, as the rules allow
+        if (((slots.size() + slotsNeeded) > capacity) && (slotsNeeded > 1)
+              && slots.remove("Hand Actuator") && ((slots.size() + slotsNeeded) > capacity)) {
+            slots.remove("Lower Arm Actuator");
+        }
+        if ((slots.size() + slotsNeeded) > capacity) {
+            return false;
+        }
+        slots.addAll(Collections.nCopies(slotsNeeded, name));
+        return true;
+    }
+
+    private static boolean placeAnywhere(
+          Mek mek, Map<Integer, List<String>> slotsByLoc, String name, int slotsNeeded) {
+        for (int location : SPILL_ORDER) {
+            List<String> slots = slotsByLoc.get(location);
+            if ((slots.size() + slotsNeeded) <= mek.getNumberOfCriticalSlots(location)) {
+                slots.addAll(Collections.nCopies(slotsNeeded, name));
                 return true;
             }
         }
         return false;
     }
 
-    private static ArmorPlan convertArmor(UnitInfo unit, @Nullable Mek stockMek, int tonnage) {
-        Map<Integer, Integer> front = new LinkedHashMap<>();
-        Map<Integer, Integer> rear = new LinkedHashMap<>();
-        for (int loc : LOCATION_ORDER) {
-            front.put(loc, 0);
-        }
-        rear.put(Mek.LOC_LEFT_TORSO, 0);
-        rear.put(Mek.LOC_RIGHT_TORSO, 0);
-        rear.put(Mek.LOC_CENTER_TORSO, 0);
-
-        for (UnitInfo.LocationDamage locDmg : unit.locations()) {
-            int loc = mapHbsLocation(locDmg.location());
-            if (loc < 0) {
+    /**
+     * Converts the exported armor to tabletop points, capped at each location's maximum, keyed by MTF line label.
+     */
+    private static Map<String, String> armorLines(UnitInfo unit, Mek mek) {
+        Map<String, String> lines = new HashMap<>();
+        for (UnitInfo.LocationDamage exported : unit.locations()) {
+            int location = mapHbsLocation(exported.location());
+            if (location < 0) {
                 continue;
             }
-            int isMax = internalStructureFor(stockMek, tonnage, loc);
-            int maxAllowed = (loc == Mek.LOC_HEAD) ? MAX_HEAD_ARMOR : (2 * isMax);
-            int ttFront = convertHbsArmorToTabletop(locDmg.assignedArmor());
-
-            if (rear.containsKey(loc)) {
-                double rawRear = (locDmg.assignedRearArmor() != null && locDmg.assignedRearArmor() >= 0.0)
-                      ? locDmg.assignedRearArmor() : 0.0;
-                int ttRear = convertHbsArmorToTabletop(rawRear);
-                if (ttFront + ttRear > maxAllowed) {
-                    ttRear = Math.min(ttRear, maxAllowed);
-                    ttFront = Math.max(0, maxAllowed - ttRear);
-                }
-                front.put(loc, ttFront);
-                rear.put(loc, ttRear);
-            } else {
-                front.put(loc, Math.clamp(ttFront, 0, maxAllowed));
+            int maximum = (location == Mek.LOC_HEAD) ? MAX_HEAD_ARMOR : (2 * mek.getOInternal(location));
+            int rear = 0;
+            if (mek.hasRearArmor(location)) {
+                double hbsRear = (exported.assignedRearArmor() == null) ? 0.0 : exported.assignedRearArmor();
+                rear = Math.min(convertHbsArmorToTabletop(hbsRear), maximum);
+                lines.put(armorLabel("RT" + mek.getLocationAbbr(location).charAt(0)), String.valueOf(rear));
             }
+            int front = Math.min(convertHbsArmorToTabletop(exported.assignedArmor()), maximum - rear);
+            lines.put(armorLabel(mek.getLocationAbbr(location)), String.valueOf(front));
         }
-        return new ArmorPlan(front, rear);
+        return lines;
     }
 
-    private static int internalStructureFor(@Nullable Mek stockMek, int tonnage, int loc) {
-        if (stockMek != null) {
-            return stockMek.getOInternal(loc);
-        }
-        int rounded = Math.clamp((int) (Math.round(tonnage / 5.0) * 5), 20, 100);
-        int[] row = TABLETOP_IS_BY_TONNAGE.getOrDefault(rounded, new int[] { 3, 16, 12, 8, 12 });
-        return switch (loc) {
-            case Mek.LOC_HEAD -> row[0];
-            case Mek.LOC_CENTER_TORSO -> row[1];
-            case Mek.LOC_LEFT_TORSO, Mek.LOC_RIGHT_TORSO -> row[2];
-            case Mek.LOC_LEFT_ARM, Mek.LOC_RIGHT_ARM -> row[3];
-            case Mek.LOC_LEFT_LEG, Mek.LOC_RIGHT_LEG -> row[4];
-            default -> 10;
+    private static String armorLabel(String locationAbbreviation) {
+        return locationAbbreviation.toLowerCase(Locale.ROOT) + " " + MtfFile.ARMOR;
+    }
+
+    private static String heatSinkTypeName(String heatSinkName) {
+        return switch (heatSinkName) {
+            case IS_DOUBLE_HEAT_SINK -> MtfFile.TECH_BASE_IS + " " + MtfFile.HS_DOUBLE;
+            case CLAN_DOUBLE_HEAT_SINK -> MtfFile.TECH_BASE_CLAN + " " + MtfFile.HS_DOUBLE;
+            default -> MtfFile.HS_SINGLE;
         };
     }
 
+    /**
+     * Writes the base Mek's MTF header with {@code changedLines} put in, followed by the refit's weapons and slots.
+     *
+     * @param changedLines new values keyed by lower-case MTF line label, colon included
+     */
     private static String renderMtf(
-          String chassis,
-          String model,
-          String techBase,
-          int era,
+          Mek base,
+          Map<String, String> changedLines,
           int rulesLevel,
-          int tonnage,
-          String engineName,
-          int totalHeatSinks,
-          boolean doubleHeatSinks,
-          int walkMp,
-          int jumpMp,
-          ArmorPlan armor,
-          List<WeaponSummaryEntry> weapons,
+          List<String> weaponLines,
           Map<Integer, List<String>> slotsByLoc) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(MtfFile.UUID).append(UUID.randomUUID()).append('\n');
-        sb.append(MtfFile.GENERATOR).append("MegaBrained hbs2mekhq 0.1.0\n");
-        sb.append(MtfFile.CHASSIS).append(chassis).append('\n');
-        sb.append(MtfFile.MODEL).append(model).append('\n');
-        sb.append('\n');
-        sb.append("Config:Biped\n");
-        sb.append(MtfFile.TECH_BASE).append(techBase).append('\n');
-        sb.append(MtfFile.ERA).append(era).append('\n');
-        sb.append(MtfFile.SOURCE).append("MegaBrained HBS BattleTech Export\n");
-        sb.append(MtfFile.RULES_LEVEL).append(rulesLevel).append('\n');
-        sb.append('\n');
-        sb.append(MtfFile.MASS).append(tonnage).append('\n');
-        sb.append(MtfFile.ENGINE).append(engineName).append('\n');
-        sb.append(MtfFile.STRUCTURE).append("IS Standard\n");
-        sb.append(MtfFile.MYOMER).append("Standard\n");
-        sb.append('\n');
-        sb.append(MtfFile.HEAT_SINKS).append(totalHeatSinks).append(' ')
-              .append(doubleHeatSinks ? "IS Double" : "Single").append('\n');
-        sb.append(MtfFile.WALK_MP).append(walkMp).append('\n');
-        sb.append(MtfFile.JUMP_MP).append(jumpMp).append('\n');
-        sb.append('\n');
-        sb.append(MtfFile.ARMOR).append("Standard(Inner Sphere)\n");
-        sb.append("LA armor:").append(armor.front().get(Mek.LOC_LEFT_ARM)).append('\n');
-        sb.append("RA armor:").append(armor.front().get(Mek.LOC_RIGHT_ARM)).append('\n');
-        sb.append("LT armor:").append(armor.front().get(Mek.LOC_LEFT_TORSO)).append('\n');
-        sb.append("RT armor:").append(armor.front().get(Mek.LOC_RIGHT_TORSO)).append('\n');
-        sb.append("CT armor:").append(armor.front().get(Mek.LOC_CENTER_TORSO)).append('\n');
-        sb.append("HD armor:").append(armor.front().get(Mek.LOC_HEAD)).append('\n');
-        sb.append("LL armor:").append(armor.front().get(Mek.LOC_LEFT_LEG)).append('\n');
-        sb.append("RL armor:").append(armor.front().get(Mek.LOC_RIGHT_LEG)).append('\n');
-        sb.append("RTL armor:").append(armor.rear().get(Mek.LOC_LEFT_TORSO)).append('\n');
-        sb.append("RTR armor:").append(armor.rear().get(Mek.LOC_RIGHT_TORSO)).append('\n');
-        sb.append("RTC armor:").append(armor.rear().get(Mek.LOC_CENTER_TORSO)).append('\n');
-        sb.append('\n');
-        sb.append("Weapons:").append(weapons.size()).append('\n');
-        for (WeaponSummaryEntry w : weapons) {
-            sb.append(w.weaponName()).append(", ").append(w.locationName()).append('\n');
-        }
-        sb.append('\n');
-
-        for (int loc : LOCATION_ORDER) {
-            sb.append(locationHeader(loc)).append(":\n");
-            List<String> locSlots = slotsByLoc.get(loc);
-            // Head has 6 slots with Sensors/Life Support at indices 4-5; place any extra head item at index 3
-            if (loc == Mek.LOC_HEAD) {
-                List<String> headSlots = formatHeadSlots(locSlots);
-                for (int i = 0; i < STANDARD_SLOTS; i++) {
-                    sb.append(i < headSlots.size() ? headSlots.get(i) : MtfFile.EMPTY).append('\n');
-                }
+        StringBuilder mtf = new StringBuilder();
+        for (String line : base.getMtf().lines().toList()) {
+            String label = line.substring(0, line.indexOf(':') + 1).toLowerCase(Locale.ROOT);
+            if (MtfFile.WEAPONS.equals(label)) {
+                break;
+            }
+            if (STOCK_ONLY_LINES.contains(label)) {
+                continue;
+            }
+            String value = changedLines.get(label);
+            if (MtfFile.RULES_LEVEL.equals(label)) {
+                int stockLevel = Integer.parseInt(line.substring(label.length()).trim());
+                mtf.append(label).append(Math.max(stockLevel, rulesLevel));
+            } else if (value == null) {
+                mtf.append(line);
+            } else if (label.endsWith(" " + MtfFile.ARMOR) && !changedLines.containsKey(MtfFile.ARMOR)) {
+                // Patchwork armor names the type between the label and the points
+                mtf.append(line, 0, line.lastIndexOf(':') + 1).append(value);
             } else {
-                for (int i = 0; i < STANDARD_SLOTS; i++) {
-                    sb.append(i < locSlots.size() ? locSlots.get(i) : MtfFile.EMPTY).append('\n');
-                }
+                mtf.append(label).append(value);
             }
-            sb.append('\n');
+            mtf.append('\n');
         }
-        return sb.toString();
+
+        mtf.append("Weapons:").append(weaponLines.size()).append('\n');
+        weaponLines.forEach(weapon -> mtf.append(weapon).append('\n'));
+        slotsByLoc.forEach((location, slots) -> {
+            mtf.append('\n').append(base.getLocationName(location)).append(":\n");
+            for (int row = 0; row < MTF_ROWS_PER_LOCATION; row++) {
+                mtf.append((row < slots.size()) ? slots.get(row) : MtfFile.EMPTY).append('\n');
+            }
+        });
+        return mtf.toString();
     }
 
-    private static List<String> formatHeadSlots(List<String> rawHeadSlots) {
-        List<String> extras = new ArrayList<>();
-        for (String slot : rawHeadSlots) {
-            String lower = slot.toLowerCase(Locale.ROOT);
-            if (!"life support".equals(lower) && !"sensors".equals(lower) && !lower.contains("cockpit")) {
-                extras.add(slot);
+    /**
+     * Builds an empty standard-tech biped for a chassis that MegaMek has no unit for.
+     */
+    private static Mek createBlankMek(UnitInfo unit, int campaignYear) {
+        int tonnage = resolveTonnage(unit);
+        int walkMp = resolveWalkMp(unit);
+        BipedMek mek = new BipedMek();
+        mek.setChassis(((unit.name() == null) || unit.name().isBlank()) ? "Custom Mek" : unit.name().trim());
+        mek.setModel("Custom");
+        mek.setYear(Math.max(campaignYear, 3025));
+        mek.setWeight(tonnage);
+        mek.setTechLevel(TechConstants.T_INTRO_BOX_SET);
+        mek.setEngine(new Engine(resolveEngineRating(unit, tonnage, walkMp), Engine.NORMAL_ENGINE, 0));
+        mek.setOriginalWalkMP(walkMp);
+        mek.setStructureType(EquipmentType.T_STRUCTURE_STANDARD);
+        mek.setStructureTechLevel(TechConstants.T_INTRO_BOX_SET);
+        mek.setArmorType(EquipmentType.T_ARMOR_STANDARD);
+        mek.setArmorTechLevel(TechConstants.T_INTRO_BOX_SET);
+        mek.autoSetInternal();
+        mek.addEngineCrits();
+        mek.addGyro();
+        mek.addCockpit();
+        for (int location = 0; location < mek.locations(); location++) {
+            mek.initializeArmor(0, location);
+            if (mek.hasRearArmor(location)) {
+                mek.initializeRearArmor(0, location);
             }
         }
-        List<String> ordered = new ArrayList<>(COMPACT_SLOTS);
-        ordered.add("Life Support");
-        ordered.add("Sensors");
-        ordered.add("Cockpit");
-        ordered.add(extras.isEmpty() ? MtfFile.EMPTY : extras.getFirst());
-        ordered.add("Sensors");
-        ordered.add("Life Support");
-        return ordered;
+        return mek;
     }
 
-    private static int maxSlotsForLocation(int loc) {
-        return switch (loc) {
-            case Mek.LOC_HEAD, Mek.LOC_LEFT_LEG, Mek.LOC_RIGHT_LEG -> COMPACT_SLOTS;
-            default -> STANDARD_SLOTS;
-        };
+    private static int resolveTonnage(UnitInfo unit) {
+        return Math.clamp(Math.round(unit.tonnage() / 5.0) * 5, 20, 100);
     }
 
-    private static String locationHeader(int loc) {
-        return switch (loc) {
-            case Mek.LOC_LEFT_ARM -> "Left Arm";
-            case Mek.LOC_RIGHT_ARM -> "Right Arm";
-            case Mek.LOC_LEFT_TORSO -> "Left Torso";
-            case Mek.LOC_RIGHT_TORSO -> "Right Torso";
-            case Mek.LOC_CENTER_TORSO -> "Center Torso";
-            case Mek.LOC_HEAD -> "Head";
-            case Mek.LOC_LEFT_LEG -> "Left Leg";
-            case Mek.LOC_RIGHT_LEG -> "Right Leg";
-            default -> "Center Torso";
-        };
-    }
-
-    private static int resolveTonnage(UnitInfo unit, @Nullable Mek stockMek) {
-        if (stockMek != null) {
-            return (int) Math.round(stockMek.getWeight());
-        }
-        int rounded = (int) (Math.round(unit.tonnage() / 5.0) * 5);
-        return Math.clamp(rounded, 20, 100);
-    }
-
-    private static int resolveWalkMp(UnitInfo unit, @Nullable Mek stockMek) {
-        if (stockMek != null) {
-            return Math.max(1, stockMek.getOriginalWalkMP());
-        }
+    private static int resolveWalkMp(UnitInfo unit) {
         if (unit.walkVelocity() > 0.0) {
             for (int i = 0; i < HBS_WALK_THRESHOLDS.length; i++) {
-                if (unit.walkVelocity() <= HBS_WALK_THRESHOLDS[i] + 5) {
+                if (unit.walkVelocity() <= (HBS_WALK_THRESHOLDS[i] + 5)) {
                     return HBS_WALK_MPS[i];
                 }
             }
             return 9;
         }
         if (unit.topSpeed() > 0.0) {
-            return Math.clamp((int) Math.round(unit.topSpeed() / 20.0), 2, 9);
+            return Math.clamp(Math.round(unit.topSpeed() / 20.0), 2, 9);
         }
         return 4;
     }
 
-    private static int resolveEngineRating(UnitInfo unit, @Nullable Mek stockMek, int tonnage, int walkMp) {
-        if ((stockMek != null) && stockMek.hasEngine()) {
-            return stockMek.getEngine().getRating();
-        }
+    private static int resolveEngineRating(UnitInfo unit, int tonnage, int walkMp) {
         for (UnitInfo.InventoryItem item : unit.inventory()) {
-            String id = item.componentDefId();
-            if ((id != null) && id.toLowerCase(Locale.ROOT).startsWith("emod_engine_")) {
-                String suffix = id.substring("emod_engine_".length()).replaceAll("[^0-9]", "");
-                if (!suffix.isEmpty()) {
-                    try {
-                        int parsed = Integer.parseInt(suffix);
-                        if ((parsed >= 60) && (parsed <= 400)) {
-                            return parsed;
-                        }
-                    } catch (NumberFormatException ignored) {
-                        // Fall through to tonnage * walkMp estimate.
-                    }
-                }
+            Matcher engine = MECH_ENGINEER_ENGINE.matcher(Objects.requireNonNullElse(item.componentDefId(), ""));
+            if (engine.find()) {
+                return Math.clamp(Integer.parseInt(engine.group(1)), 60, 400);
             }
         }
-        int raw = tonnage * walkMp;
-        return Math.clamp((int) (Math.round(raw / 5.0) * 5), 60, 400);
-    }
-
-    private static String resolveEngineName(@Nullable Mek stockMek, int engineRating) {
-        if ((stockMek != null) && stockMek.hasEngine()) {
-            return stockMek.getEngine().getEngineName() + " Engine";
-        }
-        return engineRating + " Fusion Engine";
-    }
-
-    private static String resolveChassisName(UnitInfo unit, @Nullable Mek stockMek) {
-        if (stockMek != null) {
-            return stockMek.getChassis();
-        }
-        if ((unit.name() != null) && !unit.name().isBlank()) {
-            return unit.name().trim();
-        }
-        return "Custom Mek";
-    }
-
-    private static String resolveCustomModelName(UnitInfo unit, @Nullable Mek stockMek) {
-        String base = (stockMek != null) ? stockMek.getModel() : "Custom";
-        String suffix = shortUnitTag(unit.guid(), unit.baySlot());
-        return base + " (HBS-" + suffix + ")";
+        return Math.clamp(tonnage * walkMp, 60, 400);
     }
 
     private static String shortUnitTag(String guid, int baySlot) {
@@ -813,12 +722,6 @@ public final class CustomMtfBuilder {
         return bestVal;
     }
 
-    private record ArmorPlan(Map<Integer, Integer> front, Map<Integer, Integer> rear) {
-    }
-
-    private record WeaponSummaryEntry(String weaponName, String locationName) {
-    }
-
     /**
      * Outcome of attempting to generate and validate a custom MTF unit.
      *
@@ -828,6 +731,7 @@ public final class CustomMtfBuilder {
      * @param fileName     basename of the {@code .mtf} file, or {@code null} on failure
      * @param errorMessage failure diagnostic, or {@code null} on success
      * @param notes        non-fatal translation notes (e.g., skipped HBS upgrades)
+     * @param warnings     differences from the HBS unit that the player should check
      */
     public record BuildResult(
           boolean success,
@@ -835,14 +739,17 @@ public final class CustomMtfBuilder {
           @Nullable Path mtfFile,
           @Nullable String fileName,
           @Nullable String errorMessage,
-          List<String> notes) {
+          List<String> notes,
+          List<String> warnings) {
 
-        static BuildResult success(Mek mek, Path mtfFile, String fileName, List<String> notes) {
-            return new BuildResult(true, mek, mtfFile, fileName, null, List.copyOf(notes));
+        static BuildResult success(
+              Mek mek, Path mtfFile, String fileName, List<String> notes, List<String> warnings) {
+            return new BuildResult(
+                  true, mek, mtfFile, fileName, null, List.copyOf(notes), List.copyOf(warnings));
         }
 
         static BuildResult failure(String errorMessage, List<String> notes) {
-            return new BuildResult(false, null, null, null, errorMessage, List.copyOf(notes));
+            return new BuildResult(false, null, null, null, errorMessage, List.copyOf(notes), List.of());
         }
     }
 }

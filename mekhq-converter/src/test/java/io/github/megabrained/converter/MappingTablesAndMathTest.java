@@ -238,6 +238,19 @@ class MappingTablesAndMathTest {
     }
 
     @Test
+    void partialSkillsOverride_keepsBundledValuesForTheRest(@TempDir Path tempDir) throws Exception {
+        Files.writeString(tempDir.resolve("skills.json"),
+              "{ \"gunnery\": { \"1\": { \"mekhqLevel\": 5 } } }");
+
+        SkillMapper mapper = new SkillMapper(MappingTables.load(tempDir).skills());
+
+        assertEquals(5, mapper.lookupGunnery(1).mekhqLevel());
+        assertEquals(6, mapper.lookupGunnery(1).tabletopTarget());
+        assertEquals(3, mapper.lookupGunnery(2).mekhqLevel());
+        assertEquals(5, mapper.lookupGuts(5).body());
+    }
+
+    @Test
     void unitResolver_resolvesClanOmniMeksBattleArmorAndBtaVehicles() {
         UnitResolver resolver = new UnitResolver(tables.units());
 

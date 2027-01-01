@@ -42,7 +42,9 @@ import java.util.List;
 import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.annotation.Nullable;
 import megamek.logging.MMLogger;
 
@@ -67,8 +69,8 @@ public record MappingTables(
     private static final MMLogger LOGGER = MMLogger.create(MappingTables.class);
 
     /**
-     * Loads all bundled mapping tables from classpath {@code /maps/*.json}, overriding any file present in
-     * {@code overrideDir} when supplied.
+     * Loads the bundled mapping tables from classpath {@code /maps/*.json}. A file of the same name in
+     * {@code overrideDir} replaces or adds the entries it lists; entries it leaves out keep their bundled values.
      *
      * @param overrideDir optional directory containing custom mapping JSON files, or {@code null}
      *
@@ -89,20 +91,33 @@ public record MappingTables(
 
     private static <T> T readTable(ObjectMapper mapper, @Nullable Path overrideDir, String fileName, Class<T> type)
           throws IOException {
-        if (overrideDir != null) {
-            Path overrideFile = overrideDir.resolve(fileName);
-            if (Files.isRegularFile(overrideFile)) {
-                LOGGER.info("Loading custom mapping table override: {}", overrideFile);
-                return mapper.readValue(overrideFile.toFile(), type);
-            }
-        }
         String resourcePath = "/maps/" + fileName;
+        JsonNode table;
         try (InputStream is = MappingTables.class.getResourceAsStream(resourcePath)) {
             if (is == null) {
                 throw new IOException("Bundled mapping resource not found: " + resourcePath);
             }
-            return mapper.readValue(is, type);
+            table = mapper.readTree(is);
         }
+        if (overrideDir != null) {
+            Path overrideFile = overrideDir.resolve(fileName);
+            if (Files.isRegularFile(overrideFile)) {
+                LOGGER.info("Loading custom mapping table override: {}", overrideFile);
+                table = merge(table, mapper.readTree(overrideFile.toFile()));
+            }
+        }
+        return mapper.treeToValue(table, type);
+    }
+
+    private static JsonNode merge(JsonNode bundled, JsonNode override) {
+        if (!(bundled instanceof ObjectNode merged) || !override.isObject()) {
+            return override;
+        }
+        for (Map.Entry<String, JsonNode> entry : override.properties()) {
+            JsonNode current = merged.get(entry.getKey());
+            merged.set(entry.getKey(), (current == null) ? entry.getValue() : merge(current, entry.getValue()));
+        }
+        return merged;
     }
 
     /**

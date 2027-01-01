@@ -599,6 +599,10 @@ public final class CampaignBuilder {
             CustomMtfBuilder.BuildResult buildResult = customMtfBuilder.buildAndValidate(
                   unitInfo, stockMek, outputUserDataDir, externalUserDir, campaignYear);
             unitNotes.addAll(buildResult.notes());
+            for (String warning : buildResult.warnings()) {
+                unitNotes.add(warning);
+                report.addWarning(unitInfo.displayLabel() + ": " + warning);
+            }
 
             if (buildResult.success() && (buildResult.mek() != null)) {
                 chosenEntity = buildResult.mek();

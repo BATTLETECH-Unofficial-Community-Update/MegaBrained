@@ -84,17 +84,17 @@ public final class SkillMapper {
         String gunSkill = isVehicleCrew ? SkillType.S_GUN_VEE : SkillType.S_GUN_MEK;
         String pilotSkill = isVehicleCrew ? SkillType.S_PILOT_GVEE : SkillType.S_PILOT_MEK;
 
-        addSkillIfDefined(person, gunSkill, gunEntry.mekhqLevel());
-        addSkillIfDefined(person, pilotSkill, pilotEntry.mekhqLevel());
+        person.addSkill(gunSkill, gunEntry.mekhqLevel(), 0);
+        person.addSkill(pilotSkill, pilotEntry.mekhqLevel(), 0);
 
         if (tacticsEntry.tacticsLevel() > 0) {
-            addSkillIfDefined(person, SkillType.S_TACTICS, tacticsEntry.tacticsLevel());
+            person.addSkill(SkillType.S_TACTICS, tacticsEntry.tacticsLevel(), 0);
         }
-        if ((tacticsEntry.leadershipLevel() > 0) || pilot.isCommander()) {
-            int leadershipLevel = pilot.isCommander()
-                  ? Math.max(2, tacticsEntry.leadershipLevel())
-                  : tacticsEntry.leadershipLevel();
-            addSkillIfDefined(person, SkillType.S_LEADER, leadershipLevel);
+        int leadershipLevel = pilot.isCommander()
+              ? Math.max(2, tacticsEntry.leadershipLevel())
+              : tacticsEntry.leadershipLevel();
+        if (leadershipLevel > 0) {
+            person.addSkill(SkillType.S_LEADER, leadershipLevel, 0);
         }
 
         int willpower = Math.max(gutsEntry.willpower(), tacticsEntry.willpower());
@@ -109,7 +109,7 @@ public final class SkillMapper {
               gunSkill, gunEntry.mekhqLevel(), gunEntry.tabletopTarget(),
               pilotSkill, pilotEntry.mekhqLevel(), pilotEntry.tabletopTarget(),
               tacticsEntry.tacticsLevel(),
-              pilot.isCommander() ? Math.max(2, tacticsEntry.leadershipLevel()) : tacticsEntry.leadershipLevel());
+              leadershipLevel);
         String attrsSummary = String.format("BOD=%d WIL=%d INT=%d Edge=%d Tough=%d",
               gutsEntry.body(), willpower, tacticsEntry.intelligence(),
               gutsEntry.edge(), gutsEntry.toughness());
@@ -137,9 +137,8 @@ public final class SkillMapper {
      * @return MekHQ {@code Tech/Mek} level assigned
      */
     public int applyMekTechSkill(Person person, int hbsSkill) {
-        int clamped = clampSkill(hbsSkill);
-        int level = table.techSkill().getOrDefault(clamped, 2);
-        addSkillIfDefined(person, SkillType.S_TECH_MEK, level);
+        int level = table.techSkill().get(clampSkill(hbsSkill));
+        person.addSkill(SkillType.S_TECH_MEK, level, 0);
         return level;
     }
 
@@ -153,12 +152,11 @@ public final class SkillMapper {
      * @return MekHQ medical skill level assigned
      */
     public int applyMedTechSkill(Person person, int hbsSkill, boolean isDoctor) {
-        int clamped = clampSkill(hbsSkill);
-        int level = table.medSkill().getOrDefault(clamped, 2);
+        int level = table.medSkill().get(clampSkill(hbsSkill));
         if (isDoctor) {
-            addSkillIfDefined(person, SkillType.S_SURGERY, level);
+            person.addSkill(SkillType.S_SURGERY, level, 0);
         }
-        addSkillIfDefined(person, SkillType.S_MEDTECH, level);
+        person.addSkill(SkillType.S_MEDTECH, level, 0);
         return level;
     }
 
@@ -170,12 +168,7 @@ public final class SkillMapper {
      * @return combat skill mapping entry
      */
     public SkillMapTable.CombatSkillEntry lookupGunnery(int hbsGunnery) {
-        int key = clampSkill(hbsGunnery);
-        SkillMapTable.CombatSkillEntry entry = table.gunnery().get(key);
-        if (entry != null) {
-            return entry;
-        }
-        return new SkillMapTable.CombatSkillEntry(4, 4);
+        return table.gunnery().get(clampSkill(hbsGunnery));
     }
 
     /**
@@ -186,12 +179,7 @@ public final class SkillMapper {
      * @return combat skill mapping entry
      */
     public SkillMapTable.CombatSkillEntry lookupPiloting(int hbsPiloting) {
-        int key = clampSkill(hbsPiloting);
-        SkillMapTable.CombatSkillEntry entry = table.piloting().get(key);
-        if (entry != null) {
-            return entry;
-        }
-        return new SkillMapTable.CombatSkillEntry(5, 3);
+        return table.piloting().get(clampSkill(hbsPiloting));
     }
 
     /**
@@ -202,12 +190,7 @@ public final class SkillMapper {
      * @return guts attribute/edge/toughness entry
      */
     public SkillMapTable.GutsEntry lookupGuts(int hbsGuts) {
-        int key = clampSkill(hbsGuts);
-        SkillMapTable.GutsEntry entry = table.guts().get(key);
-        if (entry != null) {
-            return entry;
-        }
-        return new SkillMapTable.GutsEntry(4, 4, 2, 0);
+        return table.guts().get(clampSkill(hbsGuts));
     }
 
     /**
@@ -218,18 +201,7 @@ public final class SkillMapper {
      * @return tactics attribute/command entry
      */
     public SkillMapTable.TacticsEntry lookupTactics(int hbsTactics) {
-        int key = clampSkill(hbsTactics);
-        SkillMapTable.TacticsEntry entry = table.tactics().get(key);
-        if (entry != null) {
-            return entry;
-        }
-        return new SkillMapTable.TacticsEntry(4, 4, 2, 1);
-    }
-
-    private static void addSkillIfDefined(Person person, String skillName, int level) {
-        if (SkillType.getType(skillName) != null) {
-            person.addSkill(skillName, Math.max(0, level), 0);
-        }
+        return table.tactics().get(clampSkill(hbsTactics));
     }
 
     private static int clampSkill(int hbsValue) {

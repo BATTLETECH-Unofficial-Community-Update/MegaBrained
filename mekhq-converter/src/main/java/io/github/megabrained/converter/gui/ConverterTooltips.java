@@ -116,8 +116,8 @@ public final class ConverterTooltips {
           "Custom Mapping Tables (Optional)",
           "<p style='margin: 0 0 6px 0;'>Optional folder of JSON override files to customize how HBS "
                 + "BattleTech data translates into MekHQ (useful for modpacks, custom units, or house-rule "
-                + "skill scaling). Supply only the file(s) you want to change; any omitted file falls back to "
-                + "the bundled Vanilla + BTA defaults:</p>"
+                + "skill scaling). Supply only the files and entries you want to change; the rest keep "
+                + "their bundled Vanilla + BTA values:</p>"
                 + "<p style='margin: 0 0 6px 0;'>"
                 + "&bull; <code>skills.json</code> &mdash; Gunnery/Piloting/Guts/Tactics &amp; tech skill "
                 + "scaling<br>"
