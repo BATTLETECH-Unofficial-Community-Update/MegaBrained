@@ -48,6 +48,7 @@ import java.util.prefs.Preferences;
 
 import io.github.megabrained.converter.gui.ConverterFormValidator;
 import io.github.megabrained.converter.gui.ConverterPreferences;
+import io.github.megabrained.converter.gui.ConverterTooltips;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -245,5 +246,47 @@ class CliAndGuiDispatchTest {
         } finally {
             root.removeNode();
         }
+    }
+
+    @Test
+    void tooltips_coverEveryControlAndDocumentOverrideFiles() {
+        String[] allTooltips = {
+            ConverterTooltips.INPUT_EXPORT,
+            ConverterTooltips.MEKHQ_INSTALL,
+            ConverterTooltips.MEKHQ_STATUS,
+            ConverterTooltips.OUTPUT_DIR,
+            ConverterTooltips.MEGAMEK_USER_DATA,
+            ConverterTooltips.CUSTOM_MAPPING_TABLES,
+            ConverterTooltips.FILL_SUPPORT_STAFF,
+            ConverterTooltips.VERIFY_RELOAD,
+            ConverterTooltips.INCLUDE_DECEASED,
+            ConverterTooltips.CONVERT_BUTTON,
+            ConverterTooltips.OPEN_OUTPUT_BUTTON,
+            ConverterTooltips.OPEN_REPORT_BUTTON,
+            ConverterTooltips.BANNER_STATUS,
+            ConverterTooltips.TAB_REPORT,
+            ConverterTooltips.TAB_LOG
+        };
+        for (String tip : allTooltips) {
+            assertNotNull(tip);
+            assertTrue(tip.startsWith("<html>") && tip.endsWith("</html>"), "Tooltip must be wrapped HTML: " + tip);
+            assertTrue(tip.contains("width:"), "Tooltip must specify wrap width: " + tip);
+        }
+
+        // MegaMek User Data tooltip must explain destination paths and blank fallback
+        assertTrue(ConverterTooltips.MEGAMEK_USER_DATA.contains("User Files Directory"));
+        assertTrue(ConverterTooltips.MEGAMEK_USER_DATA.contains("portraits"));
+        assertTrue(ConverterTooltips.MEGAMEK_USER_DATA.contains("mekfiles"));
+        assertTrue(ConverterTooltips.MEGAMEK_USER_DATA.contains("When left blank"));
+
+        // Custom Mapping Tables tooltip must enumerate all six overridable JSON tables
+        for (String table : new String[] {
+            "skills.json", "abilities.json", "factions.json", "units.json", "equipment.json", "systems.json"
+        }) {
+            assertTrue(ConverterTooltips.CUSTOM_MAPPING_TABLES.contains(table),
+                  "Custom Mapping Tables tooltip missing " + table);
+        }
+        assertTrue(ConverterTooltips.CUSTOM_MAPPING_TABLES.contains("When left blank"));
+        assertTrue(ConverterTooltips.TOOLTIP_DISMISS_DELAY_MS >= 15_000);
     }
 }

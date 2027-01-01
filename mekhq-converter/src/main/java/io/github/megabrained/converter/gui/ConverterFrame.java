@@ -72,6 +72,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
+import javax.swing.ToolTipManager;
 import javax.swing.WindowConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -112,7 +113,8 @@ public final class ConverterFrame extends JFrame {
     private final JButton openOutputButton = new JButton("Open Output Folder");
     private final JButton openReportButton = new JButton("Open Translation Report");
     private final JProgressBar progressBar = new JProgressBar();
-    private final JLabel bannerLabel = new JLabel("Ready. Choose an HBS export file and MekHQ folder.");
+    private final JLabel bannerLabel = new JLabel(
+          "Ready. Choose an HBS export file and MekHQ folder (hover any field or option for help).");
 
     private final JTabbedPane outputTabs = new JTabbedPane();
     private final JTextArea reportArea = new JTextArea();
@@ -136,6 +138,7 @@ public final class ConverterFrame extends JFrame {
         setMinimumSize(new Dimension(860, 680));
         setPreferredSize(new Dimension(960, 760));
         applyWindowIcon();
+        configureTooltips();
 
         buildLayout();
         populateInitialState(initialArgs);
@@ -165,6 +168,8 @@ public final class ConverterFrame extends JFrame {
 
         outputTabs.addTab("Translation Report", new JScrollPane(reportArea));
         outputTabs.addTab("Conversion Log", new JScrollPane(logArea));
+        outputTabs.setToolTipTextAt(0, ConverterTooltips.TAB_REPORT);
+        outputTabs.setToolTipTextAt(1, ConverterTooltips.TAB_LOG);
 
         root.add(topPanel, BorderLayout.NORTH);
         root.add(outputTabs, BorderLayout.CENTER);
@@ -182,30 +187,32 @@ public final class ConverterFrame extends JFrame {
 
         int row = 0;
         addFileRow(form, gbc, row++, "HBS Export (hbs-export.json):", inputField,
-              "Browse...", () -> browseFile(inputField, true));
+              "Browse...", ConverterTooltips.INPUT_EXPORT, () -> browseFile(inputField, true));
 
         addFileRow(form, gbc, row++, "MekHQ Install Folder:", mekhqField,
-              "Browse...", () -> browseDirectory(mekhqField));
+              "Browse...", ConverterTooltips.MEKHQ_INSTALL, () -> browseDirectory(mekhqField));
 
         gbc.gridx = 1;
         gbc.gridy = row++;
         gbc.gridwidth = 2;
         gbc.weightx = 1.0;
         mekhqStatusLabel.setFont(mekhqStatusLabel.getFont().deriveFont(Font.ITALIC, 11.5f));
+        mekhqStatusLabel.setToolTipText(ConverterTooltips.MEKHQ_STATUS);
         form.add(mekhqStatusLabel, gbc);
         gbc.gridwidth = 1;
 
         addFileRow(form, gbc, row++, "Output Folder:", outputField,
-              "Browse...", () -> browseDirectory(outputField));
+              "Browse...", ConverterTooltips.OUTPUT_DIR, () -> browseDirectory(outputField));
 
-        userDirField.setToolTipText(
-              "Optional MegaMek User Data folder; portraits and custom .mtf files are auto-installed here too.");
         addFileRow(form, gbc, row++, "MegaMek User Data (Optional):", userDirField,
-              "Browse...", () -> browseDirectory(userDirField));
+              "Browse...", ConverterTooltips.MEGAMEK_USER_DATA, () -> browseDirectory(userDirField));
 
-        mapsDirField.setToolTipText("Optional folder containing custom skills.json/abilities.json/units.json overrides.");
         addFileRow(form, gbc, row++, "Custom Mapping Tables (Optional):", mapsDirField,
-              "Browse...", () -> browseDirectory(mapsDirField));
+              "Browse...", ConverterTooltips.CUSTOM_MAPPING_TABLES, () -> browseDirectory(mapsDirField));
+
+        fillSupportCheckbox.setToolTipText(ConverterTooltips.FILL_SUPPORT_STAFF);
+        verifyCheckbox.setToolTipText(ConverterTooltips.VERIFY_RELOAD);
+        includeDeceasedCheckbox.setToolTipText(ConverterTooltips.INCLUDE_DECEASED);
 
         JPanel checks = new JPanel(new FlowLayout(FlowLayout.LEFT, 14, 2));
         checks.add(fillSupportCheckbox);
@@ -228,11 +235,17 @@ public final class ConverterFrame extends JFrame {
           String labelText,
           JTextField field,
           String buttonText,
+          @Nullable String tooltipHtml,
           Runnable onBrowse) {
+        JLabel label = new JLabel(labelText);
+        label.setLabelFor(field);
+        label.setToolTipText(tooltipHtml);
+        field.setToolTipText(tooltipHtml);
+
         gbc.gridy = row;
         gbc.gridx = 0;
         gbc.weightx = 0.0;
-        panel.add(new JLabel(labelText), gbc);
+        panel.add(label, gbc);
 
         gbc.gridx = 1;
         gbc.weightx = 1.0;
@@ -241,6 +254,7 @@ public final class ConverterFrame extends JFrame {
         gbc.gridx = 2;
         gbc.weightx = 0.0;
         JButton browse = new JButton(buttonText);
+        browse.setToolTipText(tooltipHtml);
         browse.addActionListener(e -> onBrowse.run());
         panel.add(browse, gbc);
     }
@@ -250,8 +264,11 @@ public final class ConverterFrame extends JFrame {
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 2));
         convertButton.setFont(convertButton.getFont().deriveFont(Font.BOLD));
+        convertButton.setToolTipText(ConverterTooltips.CONVERT_BUTTON);
         openOutputButton.setEnabled(false);
+        openOutputButton.setToolTipText(ConverterTooltips.OPEN_OUTPUT_BUTTON);
         openReportButton.setEnabled(false);
+        openReportButton.setToolTipText(ConverterTooltips.OPEN_REPORT_BUTTON);
         buttons.add(convertButton);
         buttons.add(openOutputButton);
         buttons.add(openReportButton);
@@ -266,6 +283,7 @@ public final class ConverterFrame extends JFrame {
 
         bannerLabel.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
         bannerLabel.setFont(bannerLabel.getFont().deriveFont(Font.BOLD));
+        bannerLabel.setToolTipText(ConverterTooltips.BANNER_STATUS);
 
         container.add(topRow, BorderLayout.NORTH);
         container.add(bannerLabel, BorderLayout.SOUTH);
@@ -453,6 +471,12 @@ public final class ConverterFrame extends JFrame {
                   "Open Failed",
                   JOptionPane.ERROR_MESSAGE);
         }
+    }
+
+    private static void configureTooltips() {
+        ToolTipManager manager = ToolTipManager.sharedInstance();
+        manager.setInitialDelay(ConverterTooltips.TOOLTIP_INITIAL_DELAY_MS);
+        manager.setDismissDelay(ConverterTooltips.TOOLTIP_DISMISS_DELAY_MS);
     }
 
     private void applyWindowIcon() {
