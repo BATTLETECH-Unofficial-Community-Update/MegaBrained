@@ -288,5 +288,56 @@ class CliAndGuiDispatchTest {
         }
         assertTrue(ConverterTooltips.CUSTOM_MAPPING_TABLES.contains("When left blank"));
         assertTrue(ConverterTooltips.TOOLTIP_DISMISS_DELAY_MS >= 15_000);
+        assertNotNull(ConverterTooltips.USER_DIR_STATUS);
+        assertTrue(ConverterTooltips.USER_DIR_STATUS.contains("clientsettings.xml"));
+    }
+
+    @Test
+    void detectConfiguredMekHqUserDir_readsClientSettingsAndHandlesEmptyOrMissing(@TempDir Path tempDir)
+          throws Exception {
+        Path mekhqDir = tempDir.resolve("MekHQ-0.51");
+        Path mmconf = mekhqDir.resolve("mmconf");
+        Files.createDirectories(mmconf);
+
+        // Missing clientsettings.xml -> null
+        assertNull(ConverterFormValidator.detectConfiguredMekHqUserDir(mekhqDir));
+
+        // Empty ClientSettings store (default MekHQ install) -> null
+        Path settings = mmconf.resolve("clientsettings.xml");
+        Files.writeString(settings, """
+              <?xml version="1.0"?>
+              <MegaMekSettings>
+                  <store name="ClientSettings"/>
+              </MegaMekSettings>
+              """);
+        assertNull(ConverterFormValidator.detectConfiguredMekHqUserDir(mekhqDir));
+
+        // Absolute UserDir configured -> resolved normalized path
+        Path sharedUserDir = tempDir.resolve("MegaMekUserData").toAbsolutePath().normalize();
+        Files.writeString(settings, """
+              <?xml version="1.0"?>
+              <MegaMekSettings>
+                  <store name="ClientSettings">
+                      <preference name="UserDir" value="%s"/>
+                  </store>
+              </MegaMekSettings>
+              """.formatted(sharedUserDir.toString().replace("\\", "/")));
+        assertEquals(sharedUserDir, ConverterFormValidator.detectConfiguredMekHqUserDir(mekhqDir));
+
+        // Relative UserDir configured -> resolved relative to mekhqDir
+        Files.writeString(settings, """
+              <?xml version="1.0"?>
+              <MegaMekSettings>
+                  <store name="ClientSettings">
+                      <preference name="UserDir" value="../RelativeUserData"/>
+                  </store>
+              </MegaMekSettings>
+              """);
+        assertEquals(tempDir.resolve("RelativeUserData").toAbsolutePath().normalize(),
+              ConverterFormValidator.detectConfiguredMekHqUserDir(mekhqDir));
+
+        // Malformed XML -> fails gracefully without throwing
+        Files.writeString(settings, "<MegaMekSettings><broken");
+        assertNull(ConverterFormValidator.detectConfiguredMekHqUserDir(mekhqDir));
     }
 }

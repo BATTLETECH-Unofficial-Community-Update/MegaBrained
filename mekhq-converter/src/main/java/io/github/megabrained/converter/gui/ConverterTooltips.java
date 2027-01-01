@@ -91,17 +91,24 @@ public final class ConverterTooltips {
           "MegaMek User Data (Optional)",
           "<p style='margin: 0 0 6px 0;'>Your shared MegaMek / MekHQ <b>User Files Directory</b> "
                 + "(configured inside MegaMek or MekHQ under <b>Client Settings &rarr; User Files Directory</b>, "
-                + "or in the MegaMek Launcher). Keeping custom files here lets portraits and custom units "
-                + "survive MekHQ version upgrades.</p>"
+                + "or in the MegaMek Launcher). Auto-detected from <code>mmconf/clientsettings.xml</code> when "
+                + "configured there.</p>"
                 + "<p style='margin: 0 0 6px 0;'><b>When set:</b> MegaBrained automatically copies exported "
                 + "pilot portraits to <code>&lt;User Data&gt;/data/images/portraits/&lt;company-slug&gt;/</code>, "
                 + "custom unit files (<code>.mtf</code> refits &amp; Argo <code>.blk</code>) to "
                 + "<code>&lt;User Data&gt;/data/mekfiles/</code>, and any exported retail Argo graphics to "
-                + "<code>data/images/units/</code> and <code>data/images/fluff/DropShip/</code> so MekHQ "
-                + "loads them immediately without manual copying.</p>"
+                + "<code>data/images/units/</code> and <code>data/images/fluff/DropShip/</code>. "
+                + "(Note: MegaMek's hex tileset reads 84&times;72 unit sprites from "
+                + "<code>&lt;MekHQ&gt;/userdata/data/images/units/</code>.)</p>"
                 + "<p style='margin: 0;'><b>When left blank:</b> Nothing is lost &mdash; those exact files are "
-                + "still staged under <code>&lt;Output Folder&gt;/userdata/</code> so you can copy them into "
-                + "your MegaMek User Data folder (or MekHQ's <code>userdata/</code>) whenever you like.</p>");
+                + "still staged under <code>&lt;Output Folder&gt;/userdata/</code> so you can copy them manually "
+                + "whenever you like.</p>");
+
+    public static final String USER_DIR_STATUS = wrap(COMPACT_WIDTH_PX,
+          "MegaMek Client Settings Check",
+          "<p style='margin: 0;'>Reads <code>UserDir</code> from the selected MekHQ folder's "
+                + "<code>mmconf/clientsettings.xml</code> so you can see whether MekHQ already has a User Files "
+                + "Directory configured and whether it matches the path above.</p>");
 
     public static final String CUSTOM_MAPPING_TABLES = wrap(WIDE_WIDTH_PX,
           "Custom Mapping Tables (Optional)",

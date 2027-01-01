@@ -39,15 +39,26 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilder;
+import javax.xml.parsers.DocumentBuilderFactory;
 
 import io.github.megabrained.converter.campaign.ConversionOptions;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
 import jakarta.annotation.Nullable;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
+import org.w3c.dom.NodeList;
 
 /**
  * Pure, headless-testable validation and path-suggestion logic backing {@link ConverterFrame}.
  */
 public final class ConverterFormValidator {
+    private static final Logger LOGGER = Logger.getLogger(ConverterFormValidator.class.getName());
+
     private ConverterFormValidator() {
     }
 
@@ -239,6 +250,62 @@ public final class ConverterFormValidator {
             }
         }
         return (explicitPrefill != null) ? explicitPrefill : saved;
+    }
+
+    /**
+     * Reads MegaMek/MekHQ's configured {@code UserDir} preference from {@code <mekhqDir>/mmconf/clientsettings.xml}
+     * ({@code <store name="ClientSettings"><preference name="UserDir" value="..."/></store>}).
+     *
+     * @param mekhqDir MekHQ installation directory, or {@code null}
+     *
+     * @return configured User Files Directory path, or {@code null} when unset, blank, or unreadable
+     */
+    public static @Nullable Path detectConfiguredMekHqUserDir(@Nullable Path mekhqDir) {
+        if ((mekhqDir == null) || !Files.isDirectory(mekhqDir)) {
+            return null;
+        }
+        Path settingsFile = mekhqDir.resolve("mmconf").resolve("clientsettings.xml");
+        if (!Files.isRegularFile(settingsFile)) {
+            return null;
+        }
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature("http://xml.org/sax/features/external-general-entities", false);
+            factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+
+            DocumentBuilder builder = factory.newDocumentBuilder();
+            Document doc = builder.parse(settingsFile.toFile());
+            NodeList stores = doc.getElementsByTagName("store");
+            for (int i = 0; i < stores.getLength(); i++) {
+                Node storeNode = stores.item(i);
+                if (!(storeNode instanceof Element storeEl)
+                      || !"ClientSettings".equals(storeEl.getAttribute("name"))) {
+                    continue;
+                }
+                NodeList prefs = storeEl.getElementsByTagName("preference");
+                for (int j = 0; j < prefs.getLength(); j++) {
+                    Node prefNode = prefs.item(j);
+                    if (!(prefNode instanceof Element prefEl)
+                          || !"UserDir".equals(prefEl.getAttribute("name"))) {
+                        continue;
+                    }
+                    String rawValue = stripOuterQuotes(prefEl.getAttribute("value").trim());
+                    if (rawValue.isEmpty()) {
+                        return null;
+                    }
+                    Path rawPath = Path.of(rawValue);
+                    Path resolved = rawPath.isAbsolute() ? rawPath : mekhqDir.resolve(rawPath);
+                    return resolved.toAbsolutePath().normalize();
+                }
+            }
+        } catch (Exception ex) {
+            LOGGER.log(Level.FINE, "Unable to read UserDir from " + settingsFile + ": " + ex.getMessage(), ex);
+        }
+        return null;
     }
 
     /**

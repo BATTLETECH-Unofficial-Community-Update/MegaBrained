@@ -73,6 +73,7 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SwingWorker;
 import javax.swing.ToolTipManager;
+import javax.swing.UIManager;
 import javax.swing.WindowConstants;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
@@ -102,6 +103,7 @@ public final class ConverterFrame extends JFrame {
     private final JTextField mapsDirField = new JTextField();
 
     private final JLabel mekhqStatusLabel = new JLabel(" ");
+    private final JLabel userDirStatusLabel = new JLabel(" ");
     private final JCheckBox fillSupportCheckbox = new JCheckBox(
           "Generate missing support staff & ship crew (MekHQ generator)", true);
     private final JCheckBox verifyCheckbox = new JCheckBox(
@@ -122,6 +124,9 @@ public final class ConverterFrame extends JFrame {
 
     private @Nullable Path lastOutputDir;
     private @Nullable Path lastReportMarkdown;
+    private @Nullable Path lastConfiguredMekHqUserDir;
+    private @Nullable String autoFilledUserDirText;
+    private boolean updatingUserDirProgrammatically;
     private volatile @Nullable Process activeProcess;
 
     /**
@@ -143,7 +148,7 @@ public final class ConverterFrame extends JFrame {
         buildLayout();
         populateInitialState(initialArgs);
         wireListeners();
-        refreshMekHqStatus();
+        onMekHqDirChanged(false);
 
         pack();
         setLocationRelativeTo(null);
@@ -206,6 +211,15 @@ public final class ConverterFrame extends JFrame {
 
         addFileRow(form, gbc, row++, "MegaMek User Data (Optional):", userDirField,
               "Browse...", ConverterTooltips.MEGAMEK_USER_DATA, () -> browseDirectory(userDirField));
+
+        gbc.gridx = 1;
+        gbc.gridy = row++;
+        gbc.gridwidth = 2;
+        gbc.weightx = 1.0;
+        userDirStatusLabel.setFont(userDirStatusLabel.getFont().deriveFont(Font.ITALIC, 11.5f));
+        userDirStatusLabel.setToolTipText(ConverterTooltips.USER_DIR_STATUS);
+        form.add(userDirStatusLabel, gbc);
+        gbc.gridwidth = 1;
 
         addFileRow(form, gbc, row++, "Custom Mapping Tables (Optional):", mapsDirField,
               "Browse...", ConverterTooltips.CUSTOM_MAPPING_TABLES, () -> browseDirectory(mapsDirField));
@@ -306,13 +320,19 @@ public final class ConverterFrame extends JFrame {
               ? initialArgs.initialOutput().toString() : nonNull(saved.outputPath());
         String userDirText = (initialArgs.initialUserDir() != null)
               ? initialArgs.initialUserDir().toString() : nonNull(saved.userDirPath());
+        Path configuredUserDir = ConverterFormValidator.detectConfiguredMekHqUserDir(detectedMekhq);
+        lastConfiguredMekHqUserDir = configuredUserDir;
+        if (userDirText.isBlank() && (configuredUserDir != null)) {
+            userDirText = configuredUserDir.toString();
+            autoFilledUserDirText = userDirText;
+        }
         String mapsDirText = (initialArgs.initialMapsDir() != null)
               ? initialArgs.initialMapsDir().toString() : nonNull(saved.mapsDirPath());
 
         inputField.setText(inputText);
         mekhqField.setText(mekhqText);
         outputField.setText(outputText);
-        userDirField.setText(userDirText);
+        setUserDirFieldText(userDirText);
         mapsDirField.setText(mapsDirText);
 
         includeDeceasedCheckbox.setSelected(initialArgs.includeDeceased() || saved.includeDeceased());
@@ -324,17 +344,34 @@ public final class ConverterFrame extends JFrame {
         mekhqField.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) {
-                refreshMekHqStatus();
+                onMekHqDirChanged(true);
             }
 
             @Override
             public void removeUpdate(DocumentEvent e) {
-                refreshMekHqStatus();
+                onMekHqDirChanged(true);
             }
 
             @Override
             public void changedUpdate(DocumentEvent e) {
-                refreshMekHqStatus();
+                onMekHqDirChanged(true);
+            }
+        });
+
+        userDirField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                onUserDirEdited();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                onUserDirEdited();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                onUserDirEdited();
             }
         });
 
@@ -352,27 +389,116 @@ public final class ConverterFrame extends JFrame {
         });
     }
 
-    private void refreshMekHqStatus() {
+    private void onMekHqDirChanged(boolean allowAutoFillUserDir) {
+        Path validMekHqDir = refreshMekHqStatus();
+        Path configuredUserDir = ConverterFormValidator.detectConfiguredMekHqUserDir(validMekHqDir);
+        lastConfiguredMekHqUserDir = configuredUserDir;
+
+        if (allowAutoFillUserDir) {
+            String current = userDirField.getText().trim();
+            boolean wasAutoFilled = (autoFilledUserDirText != null) && current.equals(autoFilledUserDirText);
+            if ((current.isEmpty() || wasAutoFilled) && (configuredUserDir != null)) {
+                String next = configuredUserDir.toString();
+                autoFilledUserDirText = next;
+                setUserDirFieldText(next);
+            } else if (wasAutoFilled && (configuredUserDir == null)) {
+                autoFilledUserDirText = null;
+                setUserDirFieldText("");
+            }
+        }
+        refreshUserDirStatus();
+    }
+
+    private void onUserDirEdited() {
+        if (updatingUserDirProgrammatically) {
+            return;
+        }
+        String current = userDirField.getText().trim();
+        if ((autoFilledUserDirText != null) && !current.equals(autoFilledUserDirText)) {
+            autoFilledUserDirText = null;
+        }
+        refreshUserDirStatus();
+    }
+
+    private void setUserDirFieldText(String text) {
+        updatingUserDirProgrammatically = true;
+        try {
+            userDirField.setText(text);
+        } finally {
+            updatingUserDirProgrammatically = false;
+        }
+    }
+
+    private @Nullable Path refreshMekHqStatus() {
         String raw = mekhqField.getText().trim();
         if (raw.isEmpty()) {
             mekhqStatusLabel.setText("Choose the folder containing MekHQ.jar, MegaMek.jar, and data/.");
             mekhqStatusLabel.setForeground(COLOR_WARN);
-            return;
+            return null;
         }
         Path parsedPath = ConverterFormValidator.parseUserPath(raw);
         if (parsedPath == null) {
             mekhqStatusLabel.setText("Invalid path syntax.");
             mekhqStatusLabel.setForeground(COLOR_ERROR);
-            return;
+            return null;
         }
         String err = ConverterProcessLauncher.validateMekHqDir(parsedPath);
         if (err == null) {
             mekhqStatusLabel.setText("Valid MekHQ installation (MekHQ.jar & MegaMek.jar found).");
             mekhqStatusLabel.setForeground(COLOR_OK);
+            return parsedPath;
         } else {
             mekhqStatusLabel.setText(err);
             mekhqStatusLabel.setForeground(COLOR_ERROR);
+            return null;
         }
+    }
+
+    private void refreshUserDirStatus() {
+        String raw = userDirField.getText().trim();
+        Path configured = lastConfiguredMekHqUserDir;
+
+        if (raw.isEmpty()) {
+            if (configured != null) {
+                userDirStatusLabel.setText("MekHQ clientsettings.xml uses " + configured
+                      + " (cleared — files will be staged in <Output>/userdata/ only).");
+            } else {
+                userDirStatusLabel.setText(
+                      "No User Files Directory configured in MekHQ clientsettings.xml — files stage in <Output>/userdata/.");
+            }
+            userDirStatusLabel.setForeground(mutedLabelColor());
+            return;
+        }
+
+        Path parsed = ConverterFormValidator.parseUserPath(raw);
+        if (parsed == null) {
+            userDirStatusLabel.setText("Invalid MegaMek User Data path syntax.");
+            userDirStatusLabel.setForeground(COLOR_ERROR);
+            return;
+        }
+        if (Files.exists(parsed) && !Files.isDirectory(parsed)) {
+            userDirStatusLabel.setText("Path exists and is not a folder.");
+            userDirStatusLabel.setForeground(COLOR_ERROR);
+            return;
+        }
+        if ((configured != null) && parsed.equals(configured)) {
+            userDirStatusLabel.setText(
+                  "Detected from MekHQ clientsettings.xml (UserDir) — portraits, custom units & fluff auto-install here.");
+            userDirStatusLabel.setForeground(COLOR_OK);
+        } else if (configured != null) {
+            userDirStatusLabel.setText(
+                  "Using selected folder (MekHQ clientsettings.xml is currently set to: " + configured + ").");
+            userDirStatusLabel.setForeground(COLOR_WARN);
+        } else {
+            userDirStatusLabel.setText(
+                  "Custom folder set (MekHQ clientsettings.xml has no UserDir yet — point Client Settings here in MekHQ).");
+            userDirStatusLabel.setForeground(COLOR_WARN);
+        }
+    }
+
+    private static Color mutedLabelColor() {
+        Color disabled = UIManager.getColor("Label.disabledForeground");
+        return (disabled != null) ? disabled : Color.GRAY;
     }
 
     private void browseFile(JTextField targetField, boolean autoSuggestOutput) {
@@ -424,7 +550,7 @@ public final class ConverterFrame extends JFrame {
     private void startConversion() {
         ConverterFormValidator.FormState state = readFormState();
         ConverterFormValidator.ValidationResult validation = ConverterFormValidator.validate(state);
-        refreshMekHqStatus();
+        onMekHqDirChanged(false);
 
         if (!validation.valid() || (validation.options() == null)) {
             String message = String.join("\n", validation.errors());
