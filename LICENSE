@@ -4,14 +4,14 @@ This document describes the licensing and intellectual property notices for **Me
 
 1. **`hbs-mod/`** — The in-game BattleTech (HBS / Unity 7 UCU) ModTek campaign snapshot exporter (C#).
 2. **`mekhq-converter/`** — The Java 21 converter (`hbs2mekhq`) targeting MegaMek / MekHQ `0.51.01.17+`.
-3. **`schema/`**, **`docs/`**, and **`mekhq-converter/resources/`** (mapping tables) — Schemas, mapping data, and documentation.
+3. **`schema/`**, **`docs/`**, and **`mekhq-converter/src/main/resources/`** (mapping tables) — Schemas, mapping data, and documentation.
 
 ## Dual-Licensing Overview (Matching MegaMek / MekHQ)
 
 To maintain full compatibility with MegaMek and MekHQ (`0.50.07+`), MegaBrained uses the same dual-licensing structure:
 
 1. **GNU General Public License v3.0 (GPLv3)** for all source code (`hbs-mod/` C# source, `mekhq-converter/` Java source, build scripts, and tests). Full text: [LICENSE.code](LICENSE.code).
-2. **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC-BY-NC-SA-4.0)** for non-code game mapping data, reference tables, schemas, and documentation (`mekhq-converter/resources/`, `docs/`). Full text: [LICENSE.assets](LICENSE.assets).
+2. **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC-BY-NC-SA-4.0)** for non-code game mapping data, reference tables, schemas, and documentation (`mekhq-converter/src/main/resources/`, `docs/`). Full text: [LICENSE.assets](LICENSE.assets).
 
 ### Code License Summary (GPLv3)
 
