@@ -89,6 +89,7 @@ def baseJvmArgs = [
         '-Xmx2g',
         '--add-opens', 'java.base/java.util=ALL-UNNAMED',
         '--add-opens', 'java.base/java.util.concurrent=ALL-UNNAMED',
+        '-Dlog4j2.configurationFile=log4j2-megabrained.xml',
         '-XX:-UseBASE64Intrinsics'
 ]
 

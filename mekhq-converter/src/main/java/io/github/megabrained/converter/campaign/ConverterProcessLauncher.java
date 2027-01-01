@@ -137,6 +137,7 @@ public final class ConverterProcessLauncher {
         cmd.add("--add-opens");
         cmd.add("java.base/java.util.concurrent=ALL-UNNAMED");
         cmd.add("-Djava.awt.headless=true");
+        cmd.add("-Dlog4j2.configurationFile=log4j2-megabrained.xml");
         cmd.add("-XX:-UseBASE64Intrinsics");
         cmd.add("-cp");
         cmd.add(classpath);

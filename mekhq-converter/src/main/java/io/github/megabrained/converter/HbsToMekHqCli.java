@@ -68,6 +68,9 @@ public final class HbsToMekHqCli {
      * @param args command-line arguments
      */
     public static void main(String[] args) {
+        if (System.getProperty("log4j2.configurationFile") == null) {
+            System.setProperty("log4j2.configurationFile", "log4j2-megabrained.xml");
+        }
         CliArgs parsed;
         try {
             parsed = CliArgs.parse(args);

@@ -197,6 +197,12 @@ class CampaignConversionIntegrationTest {
         int exitCode = process.waitFor();
         assertEquals(0, exitCode, () -> "Child CLI process failed:\n" + output);
         assertTrue(output.toString().contains("RESULT=OK"), () -> "Missing RESULT=OK:\n" + output);
+        assertFalse(output.toString().contains("RollingFileAppender"),
+              () -> "Unexpected Log4j2 RollingFileAppender warning:\n" + output);
+        assertFalse(output.toString().contains("bufferedIO"),
+              () -> "Unexpected Log4j2 bufferedIO warning:\n" + output);
+        assertFalse(output.toString().contains("XmlConfiguration"),
+              () -> "Unexpected Log4j2 status chatter:\n" + output);
         assertTrue(Files.isRegularFile(outDir.resolve("markham-s-marauders.cpnx.gz")));
         assertTrue(Files.isRegularFile(outDir.resolve("translation-report.md")));
     }
