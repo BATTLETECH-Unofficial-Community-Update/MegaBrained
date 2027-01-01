@@ -20,7 +20,7 @@ Converts an HBS BattleTech `hbs-export/v1` campaign snapshot (`hbs-export.json` 
 
 ```powershell
 # Run Checkstyle, Spotless, JUnit 6 tests, and build the single-file EXE + cross-platform JAR
-.\gradlew.bat check spotlessCheck packagePortable -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
+.\gradlew.bat check spotlessCheck packagePortable -PmekhqDir=<mekhq-dir>
 ```
 
 `packagePortable` builds single-file launchers with **zero sibling files** (no `.cfg`, no `app/` folder, no `.bat`):
@@ -35,7 +35,7 @@ Copy **`MegaBrainedConverter.exe`** anywhere — including directly into your Me
 
 For development builds, you can also run directly via Gradle:
 ```powershell
-.\gradlew.bat run -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
+.\gradlew.bat run -PmekhqDir=<mekhq-dir>
 ```
 
 ## Running the Headless CLI
@@ -45,10 +45,10 @@ java -Xmx2g `
   --add-opens java.base/java.util=ALL-UNNAMED `
   --add-opens java.base/java.util.concurrent=ALL-UNNAMED `
   -Djava.awt.headless=true `
-  -cp "build/libs/hbs2mekhq.jar;F:/Games/MegaMekCampaign/MekHQ-0.51.01.17/MekHQ.jar" `
+  -cp "build/libs/hbs2mekhq.jar;<mekhq-dir>/MekHQ.jar" `
   io.github.megabrained.converter.HbsToMekHqCli `
   --input ..\schema\sample-hbs-export.json `
-  --mekhq F:\Games\MegaMekCampaign\MekHQ-0.51.01.17 `
+  --mekhq <mekhq-dir> `
   --out build\smoke-out
 ```
 

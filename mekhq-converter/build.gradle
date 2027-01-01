@@ -22,52 +22,18 @@ repositories {
 }
 
 def resolveMekhqDir = {
-    String prop = project.findProperty('mekhqDir')?.toString()?.trim()
-    String env = System.getenv('MEKHQ_HOME')?.trim()
-    String candidate = (project.hasProperty('mekhqDir') && gradle.startParameter.projectProperties.containsKey('mekhqDir'))
-            ? prop
-            : (env ? env : prop)
+    String candidate = project.findProperty('mekhqDir') ?: System.getenv('MEKHQ_HOME')
     if (!candidate) {
-        throw new GradleException(
-                'MekHQ directory is not configured. Pass -PmekhqDir=<path> or set MEKHQ_HOME.')
+        throw new GradleException('MekHQ directory is not configured. Pass -PmekhqDir=<path> or set MEKHQ_HOME.')
     }
     File dir = file(candidate)
-    if (!dir.isDirectory()) {
-        throw new GradleException("Configured mekhqDir does not exist or is not a directory: ${dir}")
+    if (!new File(dir, 'MekHQ.jar').isFile()) {
+        throw new GradleException("No MekHQ.jar in the configured MekHQ directory: ${dir}")
     }
     return dir
 }
 
 File mekhqHome = resolveMekhqDir()
-File mekhqLibDir = new File(mekhqHome, 'lib')
-
-def buildMekhqClasspath = { File home, File libDir ->
-    List<File> jars = []
-    ['MekHQ.jar', 'MegaMek.jar', 'MegaMekLab.jar'].each { name ->
-        File jar = new File(home, name)
-        if (!jar.isFile()) {
-            throw new GradleException("Expected ${name} inside mekhqDir: ${home}")
-        }
-        jars.add(jar)
-    }
-    if (libDir.isDirectory()) {
-        Map<String, File> latestByArtifact = new LinkedHashMap<>()
-        List<File> libJars = (libDir.listFiles() ?: [] as File[])
-                .findAll { it.isFile() && it.name.endsWith('.jar') }
-                .findAll { !(it.name in ['MekHQ.jar', 'MegaMek.jar', 'MegaMekLab.jar']) }
-                .sort { a, b -> a.name <=> b.name }
-        libJars.each { File jar ->
-            def matcher = (jar.name =~ /^(.+?)-\d[\w.-]*\.jar$/)
-            String key = matcher.matches() ? matcher.group(1) : jar.name
-            // Keep the lexicographically latest version when an in-place upgrade leaves older jars in lib/
-            latestByArtifact.put(key, jar)
-        }
-        jars.addAll(latestByArtifact.values())
-    }
-    return files(jars)
-}
-
-def mekhqRuntimeFiles = buildMekhqClasspath(mekhqHome, mekhqLibDir)
 
 configurations {
     // Standalone dependencies shipped alongside hbs2mekhq.jar inside the native GUI app image
@@ -76,7 +42,8 @@ configurations {
 }
 
 dependencies {
-    implementation mekhqRuntimeFiles
+    // MekHQ.jar's manifest lists MegaMek, MegaMekLab and the exact library versions that MekHQ itself runs with.
+    implementation files(new File(mekhqHome, 'MekHQ.jar'))
     guiRuntime 'com.formdev:flatlaf:3.7.1'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:6.0.3'
