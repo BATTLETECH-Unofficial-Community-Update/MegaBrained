@@ -5,7 +5,7 @@ Export a **BattleTech (HBS / Unity 7 UCU)** career or campaign directly to **Meg
 MegaBrained consists of two decoupled tools sharing a versioned snapshot format (`hbs-export/v1`):
 
 1. **`hbs-mod/`** — In-game ModTek mod for BattleTech (`1.9.1` retail and Unity 7 UCU). Adds an **EXPORT TO MEKHQ** button to the SimGame pause/options menu (plus optional hotkey and headless env-var trigger) to export the live `SimGameState` to `hbs-export.json` and 256×256 PNG pilot portraits.
-2. **`mekhq-converter/`** — Cross-platform **Java 21** converter (`hbs2mekhq`) built with Gradle 9 and styled to MegaMek/MekHQ's 2026 coding standards. Reads `hbs-export.json` + portraits, uses MegaMek/MekHQ's own libraries to resolve stock units or build & validate custom `.mtf` refits, constructs a MekHQ campaign (`.cpnx.gz`) with lances, pilots, skills, SPAs, ATOW attributes, damage, finances, faction standings, DropShip, and portraits, verifies the output via headless MekHQ reload, and emits a detailed translation report (`translation-report.md` and `translation-report.json`).
+2. **`mekhq-converter/`** — Cross-platform **Java 21** desktop GUI + CLI converter (`hbs2mekhq`) built with Gradle 9 and styled to MegaMek/MekHQ's 2026 coding standards. Launching with no arguments opens a FlatLaf Swing GUI (file pickers, live progress, embedded translation report viewer, and one-click folder open); passing CLI flags runs headless for automation. Reads `hbs-export.json` + portraits, uses MegaMek/MekHQ's own libraries to resolve stock units (including Vanilla, Clan OmniMeks, Battle Armor, and BTA vehicles) or build & validate custom `.mtf` refits, leverages MekHQ's built-in `MultiCrewAssembler` and `SupportPersonnelGenerator` to fill in missing ship/vehicle crews and company support staff, constructs a MekHQ campaign (`.cpnx.gz`), verifies the output via headless MekHQ reload, and emits a detailed translation report (`translation-report.md` and `translation-report.json`).
 
 ## Repository Layout
 
@@ -30,7 +30,7 @@ MegaBrained/
 
 Install the built `MegaBrained/` mod folder into your BattleTech `Mods/` directory (requires ModTek). Load a career or campaign save, press **Esc** on the Argo to open the Options menu, and click **EXPORT TO MEKHQ** (or press the configured hotkey, default `Ctrl+Shift+E`).
 
-Exports are written to `<ModFolder>/Exports/<CompanyName>_<Date>_<Timestamp>/` containing:
+Exports are written to `<ModFolder>/exports/<company-slug>-day-<n>/` containing:
 - `hbs-export.json` (`hbs-export/v1`)
 - `portraits/*.png` (256×256 rendered pilot portraits)
 
@@ -40,20 +40,34 @@ Requires **Java 21+** and a local **MekHQ `0.51.01.17+`** installation:
 
 ```bash
 cd mekhq-converter
-./gradlew build -PmekhqDir=/path/to/MekHQ-0.51.01.17
+./gradlew check spotlessCheck jar -PmekhqDir=/path/to/MekHQ-0.51.01.17
 ```
 
-Run the converter against your exported snapshot:
+Launch the **Desktop GUI** (double-click or run with `MEKHQ_HOME` set):
 
 ```bash
-java -cp "build/libs/hbs2mekhq.jar:/path/to/MekHQ-0.51.01.17/MekHQ.jar:/path/to/MekHQ-0.51.01.17/MegaMek.jar:/path/to/MekHQ-0.51.01.17/MegaMekLab.jar:/path/to/MekHQ-0.51.01.17/lib/*" \
+# Windows
+scripts\megabrained-converter.bat
+
+# Linux / macOS
+./scripts/megabrained-converter.sh
+```
+
+Or run the **Headless CLI** directly (relying on `MekHQ.jar`'s manifest `Class-Path:`):
+
+```bash
+java -Xmx2g \
+    --add-opens java.base/java.util=ALL-UNNAMED \
+    --add-opens java.base/java.util.concurrent=ALL-UNNAMED \
+    -Djava.awt.headless=true \
+    -cp "build/libs/hbs2mekhq.jar:/path/to/MekHQ-0.51.01.17/MekHQ.jar" \
     io.github.megabrained.converter.HbsToMekHqCli \
     --input /path/to/hbs-export.json \
     --mekhq /path/to/MekHQ-0.51.01.17 \
     --out /path/to/output-dir
 ```
 
-*(On Windows, use `;` instead of `:` in `-cp`, or run via `./gradlew run --args="..." -PmekhqDir=...`.)*
+*(On Windows, use `;` instead of `:` in `-cp`, or pass flags to `scripts\megabrained-converter.bat`.)*
 
 The output directory contains:
 - `<company-slug>.cpnx.gz` — Ready to open in MekHQ `0.51.01.17+`
