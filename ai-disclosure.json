@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "art": {
+    "level": "na"
+  },
+  "writing": {
+    "level": "na"
+  },
+  "voices": {
+    "level": "na"
+  },
+  "audio": {
+    "level": "na"
+  },
+  "code": {
+    "level": "generated",
+    "note": "C# HBS BattleTech exporter mod, Java MekHQ converter, JSON mapping tables, and tests written with AI under human direction and review."
+  },
+  "live": false
+}

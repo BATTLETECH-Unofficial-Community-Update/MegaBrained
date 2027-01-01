@@ -14,12 +14,14 @@ MegaBrained/
 ├── LICENSE                     # Dual-license overview + MegaMek & BattleTech attributions
 ├── LICENSE.code                # GNU General Public License v3.0 (all C# and Java code)
 ├── LICENSE.assets              # CC-BY-NC-SA 4.0 (mapping data, schemas, documentation)
+├── ai-disclosure.json          # AI disclosure manifest (code generated only)
 ├── .editorconfig               # Shared formatting (MekHQ Java style + C# rules)
 ├── schema/
 │   ├── hbs-export-v1.schema.json
 │   └── sample-hbs-export.json
 ├── docs/
-│   └── MEGAMEK-STYLE-GUIDE.md  # MegaMek/MekHQ 2026 coding, Checkstyle, and Spotless standards
+│   ├── MEGAMEK-STYLE-GUIDE.md  # MegaMek/MekHQ 2026 coding, Checkstyle, and Spotless standards
+│   └── ai-disclosure.svg       # Rendered AI disclosure card
 ├── hbs-mod/                    # C# ModTek mod (GPLv3)
 └── mekhq-converter/            # Java 21 Gradle converter (GPLv3 code / CC-BY-NC-SA-4.0 data)
 ```
@@ -76,6 +78,12 @@ The output directory contains:
 GitHub Actions workflows live under `.github/workflows/`:
 - **Build & Verify (`build.yml`):** Runs on every push to `main` and every pull request — executes C# xUnit tests (`hbs-mod`), compile-checks Retail 1.9.1 & UCU 7 builds when org managed-reference packages are accessible, runs Java 21 Checkstyle/Spotless/JUnit 6 tests against MekHQ `0.51.01.17`, builds `MegaBrainedConverter.exe` and `MegaBrainedConverter.jar`, and smoke-tests both on Windows (isolated single-file `.exe`) and Linux (single-file `.jar`).
 - **Release (`release.yml`):** Triggered automatically on any pushed `v*` tag (e.g., `git tag v0.1.0 && git push origin v0.1.0`) or via manual `workflow_dispatch` dry-run — builds all artifacts stamped with the tag version, generates `SHA256SUMS.txt`, attests build provenance, and publishes a GitHub Release with `MegaBrainedConverter.exe`, `MegaBrainedConverter.jar`, `MegaBrained-HBS-Mod-<version>.zip`, and `SHA256SUMS.txt`.
+
+## AI Disclosure
+
+![AI disclosure: Art & 3D not involved, Writing not involved, Voices not involved, Music & SFX not involved, Code & Data Generated.](docs/ai-disclosure.svg)
+
+- **Code & Data (Generated):** C# HBS BattleTech exporter mod, Java MekHQ converter, JSON mapping tables, and tests written with AI under human direction and review.
 
 ## Licensing and Attribution
 
