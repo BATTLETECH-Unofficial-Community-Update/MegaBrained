@@ -1,0 +1,200 @@
+{
+  "_license": "CC-BY-NC-SA-4.0 (MegaBrained data table, aligned with MegaMek Data licensing)",
+  "notes": "All mapped spaKey values are verified against mm-data/data/universe/defaultspa.xml and PilotOptions.",
+  "abilities": {
+    "AbilityDefG5": {
+      "policy": "map",
+      "hbsName": "Multi-Target",
+      "spaKey": "multi_tasker",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Engaging multiple targets simultaneously maps directly to Multi-Tasker."
+    },
+    "AbilityDefG8": {
+      "policy": "map",
+      "hbsName": "Breaching Shot",
+      "spaKey": "sniper",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Single-weapon precision fire ignoring cover maps approximately to Sniper."
+    },
+    "AbilityDefP5": {
+      "policy": "map",
+      "hbsName": "Sure Footing",
+      "spaKey": "dodge_maneuver",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Defensive movement and evasive footing maps approximately to Dodge."
+    },
+    "AbilityDefP8": {
+      "policy": "map",
+      "hbsName": "Ace Pilot",
+      "spaKey": "maneuvering_ace",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Superior maneuvering and post-fire movement maps to Maneuvering Ace."
+    },
+    "AbilityDefGu5": {
+      "policy": "map",
+      "hbsName": "Bulwark",
+      "spaKey": "iron_man",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Damage resilience and bracing endurance maps approximately to Iron Man."
+    },
+    "AbilityDefGu8": {
+      "policy": "map",
+      "hbsName": "Coolant Vent",
+      "spaKey": "some_like_it_hot",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Operating effectively at extreme heat maps approximately to Some Like It Hot."
+    },
+    "AbilityDefT5A": {
+      "policy": "map",
+      "hbsName": "Sensor Lock",
+      "spaKey": "sensor_geek",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Active sensor targeting and ping proficiency maps to Sensor Geek."
+    },
+    "AbilityDefT8A": {
+      "policy": "map",
+      "hbsName": "Master Tactician",
+      "spaKey": "tactical_genius",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Initiative and battlefield command mastery maps directly to Tactical Genius."
+    },
+    "TraitDefHealthAddOne": {
+      "policy": "map",
+      "hbsName": "Health +1",
+      "spaKey": "pain_resistance",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Bonus pilot injury resilience maps to Pain Resistance."
+    },
+    "TraitDefHealthAddTwo": {
+      "policy": "map",
+      "hbsName": "Health +2",
+      "spaKey": "atow_toughness",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "High pilot injury resilience maps to ATOW Toughness."
+    },
+    "TraitDefIndirectReduceOne": {
+      "policy": "map",
+      "hbsName": "Indirect Fire Penalty -1",
+      "spaKey": "forward_observer",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Improved indirect fire coordination maps approximately to Forward Observer."
+    },
+    "TraitDefIndirectReduceTwo": {
+      "policy": "map",
+      "hbsName": "Indirect Fire Penalty -2",
+      "spaKey": "oblique_attacker",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Mastery of indirect missile fire maps directly to Oblique Attacker."
+    },
+    "TraitDefMinRangeReduce45": {
+      "policy": "map",
+      "hbsName": "Minimum Range Reduction (45m)",
+      "spaKey": "eagle_eyes",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Enhanced target acquisition and sensor sighting maps approximately to Eagle Eyes."
+    },
+    "TraitDefMinRangeReduce90": {
+      "policy": "map",
+      "hbsName": "Minimum Range Reduction (90m)",
+      "spaKey": "range_master",
+      "optionGroup": "lvl3Advantages",
+      "choiceValue": "Medium",
+      "rationale": "Range bracket mastery maps approximately to Range Master (Medium)."
+    },
+    "TraitDefOverheatAddFifteen": {
+      "policy": "map",
+      "hbsName": "Overheat Threshold +15",
+      "spaKey": "hot_dog",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Improved heat management under stress maps approximately to Hot Dog."
+    },
+    "TraitDefOverheatAddThirty": {
+      "policy": "map",
+      "hbsName": "Overheat Threshold +30",
+      "spaKey": "hot_dog",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "Superior heat threshold tolerance maps approximately to Hot Dog."
+    },
+    "TraitDefCalledShotImprove": {
+      "policy": "skip",
+      "hbsName": "Called Shot Bonus",
+      "rationale": "HBS Morale/Called Shot mechanic has no direct MekHQ equivalent; reflected in Tactics/Gunnery."
+    },
+    "TraitDefCalledShotMaster": {
+      "policy": "skip",
+      "hbsName": "Called Shot Mastery",
+      "rationale": "HBS Morale/Called Shot mechanic has no direct MekHQ equivalent; reflected in Tactics/Gunnery."
+    },
+    "TraitDefEvasiveChargeAddOne": {
+      "policy": "skip",
+      "hbsName": "Max Evasion +1",
+      "rationale": "Pure Piloting stat progression already folded into Piloting/Mek skill level."
+    },
+    "TraitDefEvasiveChargeAddTwo": {
+      "policy": "skip",
+      "hbsName": "Max Evasion +2",
+      "rationale": "Pure Piloting stat progression already folded into Piloting/Mek skill level."
+    },
+    "TraitDefSprintIncrease20": {
+      "policy": "skip",
+      "hbsName": "+20% Sprint Distance",
+      "rationale": "Pure Piloting stat progression already folded into Piloting/Mek skill level."
+    },
+    "TraitDefUnsteadySet60": {
+      "policy": "skip",
+      "hbsName": "Stability Threshold +20%",
+      "rationale": "HBS stability bar threshold has no direct tabletop SPA; folded into Guts/Piloting."
+    },
+    "TraitDefUnsteadySet80": {
+      "policy": "skip",
+      "hbsName": "Stability Threshold +40%",
+      "rationale": "HBS stability bar threshold has no direct tabletop SPA; folded into Guts/Piloting."
+    },
+    "TraitDefRefireReduceOne": {
+      "policy": "skip",
+      "hbsName": "Recoil Penalty -1",
+      "rationale": "HBS autocannon recoil stat bonus is already folded into Gunnery/Mek skill level."
+    },
+    "AbilityDefG5a": {
+      "policy": "map",
+      "hbsName": "Multi-Target (BTA)",
+      "spaKey": "multi_tasker",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Multi-Target variant maps to Multi-Tasker."
+    },
+    "AbilityDefT5Aa": {
+      "policy": "map",
+      "hbsName": "Sensor Lock (BTA)",
+      "spaKey": "sensor_geek",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Sensor Lock variant maps to Sensor Geek."
+    },
+    "AbilityDef_EmergencyVent": {
+      "policy": "skip",
+      "hbsName": "Emergency Vent (BTA)",
+      "rationale": "Universal BTA combat helper ability; no individual pilot SPA."
+    },
+    "AbilityDef_FirstAid": {
+      "policy": "skip",
+      "hbsName": "First Aid (BTA)",
+      "rationale": "Universal BTA combat helper ability; no individual pilot SPA."
+    },
+    "TraitDefRefireReduceTwo": {
+      "policy": "skip",
+      "hbsName": "Recoil Penalty -2",
+      "rationale": "HBS autocannon recoil stat bonus is already folded into Gunnery/Mek skill level."
+    }
+  },
+  "skipPrefixes": [
+    "TraitDefWeaponHit",
+    "TraitDefMeleeHit",
+    "TraitDefDFA",
+    "TraitDefTac",
+    "TraitDefJamReduce",
+    "TraitDefGunneryStabBonus",
+    "TraitDefSprintIncrease",
+    "TraitDefIAm",
+    "AbilityDefCAC_",
+    "AbilityDefCU_"
+  ]
+}

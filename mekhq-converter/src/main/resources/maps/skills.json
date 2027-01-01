@@ -1,0 +1,98 @@
+{
+  "_license": "CC-BY-NC-SA-4.0 (MegaBrained data table, aligned with MegaMek Data licensing)",
+  "notes": "MekHQ computes finalTarget = baseTarget - level - bonus (countUp = false). Higher level means better pilot.",
+  "skillNames": {
+    "gunneryMek": "Gunnery/Mek",
+    "pilotingMek": "Piloting/Mek",
+    "gunneryVehicle": "Gunnery/Vehicle",
+    "pilotingGroundVehicle": "Piloting/Ground Vehicle",
+    "techMek": "Tech/Mek",
+    "surgery": "Surgery/Any",
+    "medTech": "MedTech/Any",
+    "tactics": "Tactics/Any",
+    "leadership": "Leadership"
+  },
+  "baseTargets": {
+    "Gunnery/Mek": 8,
+    "Piloting/Mek": 8,
+    "Gunnery/Vehicle": 8,
+    "Piloting/Ground Vehicle": 8,
+    "Tech/Mek": 9,
+    "Surgery/Any": 11,
+    "MedTech/Any": 11,
+    "Tactics/Any": 9,
+    "Leadership": 8
+  },
+  "gunnery": {
+    "1":  { "tabletopTarget": 6, "mekhqLevel": 2 },
+    "2":  { "tabletopTarget": 5, "mekhqLevel": 3 },
+    "3":  { "tabletopTarget": 5, "mekhqLevel": 3 },
+    "4":  { "tabletopTarget": 4, "mekhqLevel": 4 },
+    "5":  { "tabletopTarget": 4, "mekhqLevel": 4 },
+    "6":  { "tabletopTarget": 3, "mekhqLevel": 5 },
+    "7":  { "tabletopTarget": 3, "mekhqLevel": 5 },
+    "8":  { "tabletopTarget": 2, "mekhqLevel": 6 },
+    "9":  { "tabletopTarget": 2, "mekhqLevel": 6 },
+    "10": { "tabletopTarget": 1, "mekhqLevel": 7 }
+  },
+  "piloting": {
+    "1":  { "tabletopTarget": 7, "mekhqLevel": 1 },
+    "2":  { "tabletopTarget": 6, "mekhqLevel": 2 },
+    "3":  { "tabletopTarget": 6, "mekhqLevel": 2 },
+    "4":  { "tabletopTarget": 5, "mekhqLevel": 3 },
+    "5":  { "tabletopTarget": 5, "mekhqLevel": 3 },
+    "6":  { "tabletopTarget": 4, "mekhqLevel": 4 },
+    "7":  { "tabletopTarget": 4, "mekhqLevel": 4 },
+    "8":  { "tabletopTarget": 3, "mekhqLevel": 5 },
+    "9":  { "tabletopTarget": 3, "mekhqLevel": 5 },
+    "10": { "tabletopTarget": 2, "mekhqLevel": 6 }
+  },
+  "guts": {
+    "1":  { "body": 3, "willpower": 3, "edge": 1, "toughness": 0 },
+    "2":  { "body": 3, "willpower": 3, "edge": 1, "toughness": 0 },
+    "3":  { "body": 4, "willpower": 4, "edge": 1, "toughness": 0 },
+    "4":  { "body": 4, "willpower": 4, "edge": 2, "toughness": 0 },
+    "5":  { "body": 5, "willpower": 5, "edge": 2, "toughness": 1 },
+    "6":  { "body": 5, "willpower": 5, "edge": 2, "toughness": 1 },
+    "7":  { "body": 6, "willpower": 6, "edge": 3, "toughness": 1 },
+    "8":  { "body": 6, "willpower": 6, "edge": 3, "toughness": 2 },
+    "9":  { "body": 7, "willpower": 7, "edge": 4, "toughness": 2 },
+    "10": { "body": 7, "willpower": 7, "edge": 4, "toughness": 2 }
+  },
+  "tactics": {
+    "1":  { "intelligence": 3, "willpower": 3, "tacticsLevel": 0, "leadershipLevel": 0 },
+    "2":  { "intelligence": 3, "willpower": 3, "tacticsLevel": 1, "leadershipLevel": 0 },
+    "3":  { "intelligence": 4, "willpower": 4, "tacticsLevel": 1, "leadershipLevel": 1 },
+    "4":  { "intelligence": 4, "willpower": 4, "tacticsLevel": 2, "leadershipLevel": 1 },
+    "5":  { "intelligence": 5, "willpower": 5, "tacticsLevel": 2, "leadershipLevel": 2 },
+    "6":  { "intelligence": 5, "willpower": 5, "tacticsLevel": 3, "leadershipLevel": 2 },
+    "7":  { "intelligence": 6, "willpower": 6, "tacticsLevel": 4, "leadershipLevel": 3 },
+    "8":  { "intelligence": 6, "willpower": 6, "tacticsLevel": 4, "leadershipLevel": 3 },
+    "9":  { "intelligence": 7, "willpower": 7, "tacticsLevel": 5, "leadershipLevel": 4 },
+    "10": { "intelligence": 7, "willpower": 7, "tacticsLevel": 6, "leadershipLevel": 5 }
+  },
+  "techSkill": {
+    "1": 0,
+    "2": 1,
+    "3": 1,
+    "4": 2,
+    "5": 2,
+    "6": 3,
+    "7": 4,
+    "8": 4,
+    "9": 5,
+    "10": 6
+  },
+  "medSkill": {
+    "1": 0,
+    "2": 1,
+    "3": 1,
+    "4": 2,
+    "5": 3,
+    "6": 3,
+    "7": 4,
+    "8": 5,
+    "9": 5,
+    "10": 6
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "_license": "CC-BY-NC-SA-4.0 (MegaBrained data table, aligned with MegaMek Data licensing)",
+  "notes": "Maps HBS BattleTech star system IDs (with or without starsystemdef_ prefix) or spelling variants to canonical MekHQ PlanetarySystem IDs/names.",
+  "systems": {
+    "starsystemdef_Detroit": "Detroit",
+    "starsystemdef_Herotitus": "Herotitus",
+    "starsystemdef_Coromodir": "Coromodir",
+    "starsystemdef_Weldry": "Weldry",
+    "starsystemdef_Smithon": "Smithon",
+    "starsystemdef_Panzyr": "Panzyr",
+    "starsystemdef_Artru": "Artru",
+    "starsystemdef_Bellerophon": "Bellerophon",
+    "starsystemdef_Itrom": "Itrom",
+    "starsystemdef_Mechdur": "Mechdur",
+    "starsystemdef_Galatea": "Galatea",
+    "starsystemdef_NewVandenburg": "New Vandenberg",
+    "New Vandenburg": "New Vandenberg"
+  },
+  "fallbackSystemId": "Galatea"
+}

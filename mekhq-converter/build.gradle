@@ -1,0 +1,151 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'checkstyle'
+    id 'com.diffplug.spotless' version '8.10.1'
+}
+
+group = 'io.github.megabrained'
+version = '0.1.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+def resolveMekhqDir = {
+    String prop = project.findProperty('mekhqDir')?.toString()?.trim()
+    String env = System.getenv('MEKHQ_HOME')?.trim()
+    String candidate = (project.hasProperty('mekhqDir') && gradle.startParameter.projectProperties.containsKey('mekhqDir'))
+            ? prop
+            : (env ? env : prop)
+    if (!candidate) {
+        throw new GradleException(
+                'MekHQ directory is not configured. Pass -PmekhqDir=<path> or set MEKHQ_HOME.')
+    }
+    File dir = file(candidate)
+    if (!dir.isDirectory()) {
+        throw new GradleException("Configured mekhqDir does not exist or is not a directory: ${dir}")
+    }
+    return dir
+}
+
+File mekhqHome = resolveMekhqDir()
+File mekhqLibDir = new File(mekhqHome, 'lib')
+
+def buildMekhqClasspath = { File home, File libDir ->
+    List<File> jars = []
+    ['MekHQ.jar', 'MegaMek.jar', 'MegaMekLab.jar'].each { name ->
+        File jar = new File(home, name)
+        if (!jar.isFile()) {
+            throw new GradleException("Expected ${name} inside mekhqDir: ${home}")
+        }
+        jars.add(jar)
+    }
+    if (libDir.isDirectory()) {
+        Map<String, File> latestByArtifact = new LinkedHashMap<>()
+        List<File> libJars = (libDir.listFiles() ?: [] as File[])
+                .findAll { it.isFile() && it.name.endsWith('.jar') }
+                .findAll { !(it.name in ['MekHQ.jar', 'MegaMek.jar', 'MegaMekLab.jar']) }
+                .sort { a, b -> a.name <=> b.name }
+        libJars.each { File jar ->
+            def matcher = (jar.name =~ /^(.+?)-\d[\w.-]*\.jar$/)
+            String key = matcher.matches() ? matcher.group(1) : jar.name
+            // Keep the lexicographically latest version when an in-place upgrade leaves older jars in lib/
+            latestByArtifact.put(key, jar)
+        }
+        jars.addAll(latestByArtifact.values())
+    }
+    return files(jars)
+}
+
+def mekhqRuntimeFiles = buildMekhqClasspath(mekhqHome, mekhqLibDir)
+
+dependencies {
+    implementation mekhqRuntimeFiles
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.0.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.0.3'
+    testImplementation 'org.mockito:mockito-core:5.23.0'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.23.0'
+}
+
+def baseJvmArgs = [
+        '-Xmx2g',
+        '--add-opens', 'java.base/java.util=ALL-UNNAMED',
+        '--add-opens', 'java.base/java.util.concurrent=ALL-UNNAMED',
+        '-XX:-UseBASE64Intrinsics'
+]
+
+def headlessJvmArgs = baseJvmArgs + ['-Djava.awt.headless=true']
+
+application {
+    mainClass = 'io.github.megabrained.converter.HbsToMekHqCli'
+    applicationDefaultJvmArgs = baseJvmArgs
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-Xlint:deprecation', '-Xlint:unchecked'])
+}
+
+jar {
+    archiveFileName = 'hbs2mekhq.jar'
+    manifest {
+        attributes(
+                'Main-Class': application.mainClass.get(),
+                'Implementation-Title': 'MegaBrained HBS BattleTech to MekHQ Converter (hbs2mekhq)',
+                'Implementation-Version': project.version,
+                'License': 'GPL-3.0-or-later',
+                'Attribution': 'Integrates with MegaMek and MekHQ (https://megamek.org) by The MegaMek Team',
+                'Add-Opens': 'java.base/java.util java.base/java.util.concurrent'
+        )
+    }
+}
+
+checkstyle {
+    toolVersion = '13.4.0'
+    configFile = file("${projectDir}/config/checkstyle/checkstyle.xml")
+    configProperties = [
+            'suppressionFile': file("${projectDir}/config/checkstyle/checkstyle-suppressions.xml")
+    ]
+    maxErrors = 0
+}
+
+spotless {
+    enforceCheck = true
+    java {
+        target 'src/main/java/**/*.java', 'src/test/java/**/*.java'
+        importOrder('\\#', 'java|javax', '')
+        removeUnusedImports()
+        trimTrailingWhitespace()
+        endWithNewline()
+        toggleOffOn('@formatter:off', '@formatter:on')
+    }
+}
+
+tasks.named('run', JavaExec) {
+    jvmArgs = baseJvmArgs
+    workingDir = projectDir
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    workingDir = mekhqHome
+    jvmArgs = headlessJvmArgs
+    systemProperty 'megabrained.mekhqDir', mekhqHome.absolutePath
+    systemProperty 'megabrained.projectDir', projectDir.absolutePath
+    systemProperty 'megabrained.sampleExport', file("${projectDir}/../schema/sample-hbs-export.json").absolutePath
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat = 'full'
+        showExceptions = true
+        showCauses = true
+        showStackTraces = true
+    }
+}
