@@ -177,16 +177,56 @@ public final class ConverterFormValidator {
     }
 
     /**
-     * Suggests a clean default output folder next to the selected {@code hbs-export.json}.
+     * Suggests a clean default output folder under the selected MekHQ installation
+     * ({@code <mekhqDir>/campaigns/megabrained}) so converted campaigns appear right inside MekHQ's Load Campaign
+     * directory without cluttering existing saves. Falls back to {@code mekhq-output} beside {@code inputFile} only
+     * when no MekHQ folder is available yet.
+     *
+     * @param mekhqDir  selected MekHQ installation directory, or {@code null}
+     * @param inputFile selected export JSON file, or {@code null}
+     *
+     * @return suggested output folder path, or {@code null} if neither path is available
+     */
+    public static @Nullable Path suggestOutputDir(@Nullable Path mekhqDir, @Nullable Path inputFile) {
+        if (mekhqDir != null) {
+            return mekhqDir.toAbsolutePath().normalize().resolve("campaigns").resolve("megabrained");
+        }
+        if (inputFile != null) {
+            Path normalized = inputFile.toAbsolutePath().normalize();
+            Path parent = (normalized.getParent() != null) ? normalized.getParent() : Path.of(".");
+            return parent.resolve("mekhq-output");
+        }
+        return null;
+    }
+
+    /**
+     * Suggests a fallback output folder next to {@code inputFile} when no MekHQ folder is known yet.
      *
      * @param inputFile selected export JSON file
      *
      * @return suggested output folder path
      */
     public static Path suggestOutputDir(Path inputFile) {
-        Path normalized = inputFile.toAbsolutePath().normalize();
-        Path parent = (normalized.getParent() != null) ? normalized.getParent() : Path.of(".");
-        return parent.resolve("mekhq-output");
+        Path suggested = suggestOutputDir(null, inputFile);
+        return (suggested != null) ? suggested : Path.of("mekhq-output").toAbsolutePath().normalize();
+    }
+
+    /**
+     * Returns {@code true} if {@code outputDir} matches the legacy auto-suggested {@code mekhq-output} folder next to
+     * {@code inputFile} from earlier builds (used to upgrade untouched saved defaults to
+     * {@code <mekhqDir>/campaigns/megabrained} without overriding custom folders).
+     *
+     * @param outputDir candidate saved output directory, or {@code null}
+     * @param inputFile saved input export JSON file, or {@code null}
+     *
+     * @return {@code true} when {@code outputDir} equals {@code <inputFile parent>/mekhq-output}
+     */
+    public static boolean isLegacyAutoOutputDir(@Nullable Path outputDir, @Nullable Path inputFile) {
+        if ((outputDir == null) || (inputFile == null)) {
+            return false;
+        }
+        Path legacy = suggestOutputDir(null, inputFile);
+        return (legacy != null) && outputDir.toAbsolutePath().normalize().equals(legacy);
     }
 
     /**

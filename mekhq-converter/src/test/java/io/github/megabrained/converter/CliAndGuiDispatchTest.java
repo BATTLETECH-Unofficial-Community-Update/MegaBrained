@@ -132,8 +132,13 @@ class CliAndGuiDispatchTest {
         Files.writeString(fakeMekhq.resolve("MegaMek.jar"), "jar");
         Files.writeString(fakeMekhq.resolve("MegaMekLab.jar"), "jar");
 
-        Path outDir = ConverterFormValidator.suggestOutputDir(exportFile);
-        assertEquals(tempDir.resolve("mekhq-output").toAbsolutePath().normalize(), outDir);
+        Path outDir = ConverterFormValidator.suggestOutputDir(fakeMekhq, exportFile);
+        assertEquals(fakeMekhq.resolve("campaigns").resolve("megabrained").toAbsolutePath().normalize(), outDir);
+        Path legacyOutDir = ConverterFormValidator.suggestOutputDir(exportFile);
+        assertEquals(tempDir.resolve("mekhq-output").toAbsolutePath().normalize(), legacyOutDir);
+        assertTrue(ConverterFormValidator.isLegacyAutoOutputDir(legacyOutDir, exportFile));
+        assertFalse(ConverterFormValidator.isLegacyAutoOutputDir(outDir, exportFile));
+        assertFalse(ConverterFormValidator.isLegacyAutoOutputDir(tempDir.resolve("custom-out"), exportFile));
 
         ConverterFormValidator.FormState validState = new ConverterFormValidator.FormState(
               exportFile.toString(),

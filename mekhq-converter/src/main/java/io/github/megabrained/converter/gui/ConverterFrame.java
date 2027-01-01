@@ -125,7 +125,9 @@ public final class ConverterFrame extends JFrame {
     private @Nullable Path lastOutputDir;
     private @Nullable Path lastReportMarkdown;
     private @Nullable Path lastConfiguredMekHqUserDir;
+    private @Nullable String autoFilledOutputText;
     private @Nullable String autoFilledUserDirText;
+    private boolean updatingOutputProgrammatically;
     private boolean updatingUserDirProgrammatically;
     private volatile @Nullable Process activeProcess;
 
@@ -316,8 +318,25 @@ public final class ConverterFrame extends JFrame {
               Path.of(""),
               ConverterProcessLauncher.locateConverterDir());
         String mekhqText = (detectedMekhq != null) ? detectedMekhq.toString() : "";
-        String outputText = (initialArgs.initialOutput() != null)
-              ? initialArgs.initialOutput().toString() : nonNull(saved.outputPath());
+        Path parsedSavedInput = ConverterFormValidator.parseUserPath(inputText);
+        Path parsedSavedOutput = ConverterFormValidator.parseUserPath(saved.outputPath());
+        String outputText;
+        if (initialArgs.initialOutput() != null) {
+            outputText = initialArgs.initialOutput().toString();
+        } else if ((detectedMekhq != null)
+              && ((parsedSavedOutput == null)
+                    || ConverterFormValidator.isLegacyAutoOutputDir(parsedSavedOutput, parsedSavedInput))) {
+            Path suggestedOutput = ConverterFormValidator.suggestOutputDir(detectedMekhq, null);
+            outputText = (suggestedOutput != null) ? suggestedOutput.toString() : "";
+            autoFilledOutputText = outputText.isBlank() ? null : outputText;
+        } else {
+            outputText = nonNull(saved.outputPath());
+            Path defaultForDetected = ConverterFormValidator.suggestOutputDir(detectedMekhq, null);
+            if ((parsedSavedOutput != null) && (defaultForDetected != null)
+                  && parsedSavedOutput.toAbsolutePath().normalize().equals(defaultForDetected)) {
+                autoFilledOutputText = outputText;
+            }
+        }
         String userDirText = (initialArgs.initialUserDir() != null)
               ? initialArgs.initialUserDir().toString() : nonNull(saved.userDirPath());
         Path configuredUserDir = ConverterFormValidator.detectConfiguredMekHqUserDir(detectedMekhq);
@@ -331,7 +350,7 @@ public final class ConverterFrame extends JFrame {
 
         inputField.setText(inputText);
         mekhqField.setText(mekhqText);
-        outputField.setText(outputText);
+        setOutputFieldText(outputText);
         setUserDirFieldText(userDirText);
         mapsDirField.setText(mapsDirText);
 
@@ -355,6 +374,23 @@ public final class ConverterFrame extends JFrame {
             @Override
             public void changedUpdate(DocumentEvent e) {
                 onMekHqDirChanged(true);
+            }
+        });
+
+        outputField.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                onOutputEdited();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                onOutputEdited();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                onOutputEdited();
             }
         });
 
@@ -389,12 +425,26 @@ public final class ConverterFrame extends JFrame {
         });
     }
 
-    private void onMekHqDirChanged(boolean allowAutoFillUserDir) {
+    private void onMekHqDirChanged(boolean allowAutoFill) {
         Path validMekHqDir = refreshMekHqStatus();
         Path configuredUserDir = ConverterFormValidator.detectConfiguredMekHqUserDir(validMekHqDir);
         lastConfiguredMekHqUserDir = configuredUserDir;
 
-        if (allowAutoFillUserDir) {
+        if (allowAutoFill) {
+            if (validMekHqDir != null) {
+                String currentOutput = outputField.getText().trim();
+                boolean outputWasAutoFilled = (autoFilledOutputText != null)
+                      && currentOutput.equals(autoFilledOutputText);
+                if (currentOutput.isEmpty() || outputWasAutoFilled) {
+                    Path suggestedOut = ConverterFormValidator.suggestOutputDir(validMekHqDir, null);
+                    if (suggestedOut != null) {
+                        String nextOut = suggestedOut.toString();
+                        autoFilledOutputText = nextOut;
+                        setOutputFieldText(nextOut);
+                    }
+                }
+            }
+
             String current = userDirField.getText().trim();
             boolean wasAutoFilled = (autoFilledUserDirText != null) && current.equals(autoFilledUserDirText);
             if ((current.isEmpty() || wasAutoFilled) && (configuredUserDir != null)) {
@@ -407,6 +457,25 @@ public final class ConverterFrame extends JFrame {
             }
         }
         refreshUserDirStatus();
+    }
+
+    private void onOutputEdited() {
+        if (updatingOutputProgrammatically) {
+            return;
+        }
+        String current = outputField.getText().trim();
+        if ((autoFilledOutputText != null) && !current.equals(autoFilledOutputText)) {
+            autoFilledOutputText = null;
+        }
+    }
+
+    private void setOutputFieldText(String text) {
+        updatingOutputProgrammatically = true;
+        try {
+            outputField.setText(text);
+        } finally {
+            updatingOutputProgrammatically = false;
+        }
     }
 
     private void onUserDirEdited() {
@@ -509,7 +578,15 @@ public final class ConverterFrame extends JFrame {
             File selected = chooser.getSelectedFile();
             targetField.setText(selected.getAbsolutePath());
             if (autoSuggestOutput && outputField.getText().isBlank()) {
-                outputField.setText(ConverterFormValidator.suggestOutputDir(selected.toPath()).toString());
+                Path validMekHq = ConverterFormValidator.parseUserPath(mekhqField.getText());
+                if ((validMekHq != null) && (ConverterProcessLauncher.validateMekHqDir(validMekHq) != null)) {
+                    validMekHq = null;
+                }
+                Path suggested = ConverterFormValidator.suggestOutputDir(validMekHq, selected.toPath());
+                if (suggested != null) {
+                    autoFilledOutputText = suggested.toString();
+                    setOutputFieldText(autoFilledOutputText);
+                }
             }
         }
     }

@@ -65,8 +65,9 @@ public final class ConverterTooltips {
                 + "<p style='margin: 0 0 6px 0;'>Auto-detected when <code>MegaBrainedConverter.exe</code> "
                 + "(or <code>.jar</code>) is placed inside your MekHQ folder or when the <code>MEKHQ_HOME</code> "
                 + "environment variable is set.</p>"
-                + "<p style='margin: 0;'>Used read-only to load canonical units, factions, and star systems "
-                + "and to verify the converted campaign; your MekHQ install is never modified.</p>");
+                + "<p style='margin: 0;'>Used to load canonical units, factions, and star systems "
+                + "and to verify the converted campaign; MekHQ's core jars and <code>data/</code> files are "
+                + "never modified.</p>");
 
     public static final String MEKHQ_STATUS = wrap(COMPACT_WIDTH_PX,
           "MekHQ Folder Check",
@@ -84,8 +85,9 @@ public final class ConverterTooltips {
                 + "<code>.mtf</code> / <code>.blk</code> unit files (refits &amp; Argo)<br>"
                 + "&bull; <code>translation-report.md</code> &amp; <code>.json</code> &mdash; full summary of "
                 + "every mapped and unmapped item</p>"
-                + "<p style='margin: 0;'>If left blank, browsing for an <code>hbs-export.json</code> "
-                + "automatically suggests a <code>mekhq-output</code> folder beside it.</p>");
+                + "<p style='margin: 0;'>Defaults to <code>&lt;MekHQ Install&gt;/campaigns/megabrained</code> "
+                + "so your converted save sits inside MekHQ's Load Campaign folder without cluttering existing "
+                + "campaigns.</p>");
 
     public static final String MEGAMEK_USER_DATA = wrap(WIDE_WIDTH_PX,
           "MegaMek User Data (Optional)",
