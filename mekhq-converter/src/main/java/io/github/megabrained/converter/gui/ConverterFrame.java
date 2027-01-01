@@ -90,6 +90,8 @@ import jakarta.annotation.Nullable;
 public final class ConverterFrame extends JFrame {
     private static final Logger LOGGER = Logger.getLogger(ConverterFrame.class.getName());
 
+    private static final String REPORT_FILE_NAME = "translation-report.md";
+
     private static final Color COLOR_OK = new Color(0x4CAF50);
     private static final Color COLOR_WARN = new Color(0xF0AD4E);
     private static final Color COLOR_ERROR = new Color(0xE05A5A);
@@ -703,7 +705,6 @@ public final class ConverterFrame extends JFrame {
 
     private record WorkerOutcome(
           int exitCode,
-          boolean resultOk,
           @Nullable String reportMarkdown,
           @Nullable String errorMessage) {
     }
@@ -717,8 +718,11 @@ public final class ConverterFrame extends JFrame {
 
         @Override
         protected WorkerOutcome doInBackground() {
-            boolean sawResultOk = false;
             try {
+                // A failed run must not show the report that an earlier run left in the same folder
+                Path reportFile = options.outputDir().resolve(REPORT_FILE_NAME);
+                Files.deleteIfExists(reportFile);
+
                 ProcessBuilder pb = ConverterProcessLauncher.buildChildProcess(options);
                 publish("Launching conversion in working directory: " + options.mekhqDir());
                 Process process = pb.start();
@@ -729,26 +733,22 @@ public final class ConverterFrame extends JFrame {
                         String line;
                         while ((line = reader.readLine()) != null) {
                             publish(line);
-                            if ("RESULT=OK".equals(line.trim())) {
-                                sawResultOk = true;
-                            }
                         }
                     }
                     int exitCode = process.waitFor();
-                    Path mdPath = options.outputDir().resolve("translation-report.md");
-                    String reportText = Files.isRegularFile(mdPath)
-                          ? Files.readString(mdPath, StandardCharsets.UTF_8) : null;
-                    return new WorkerOutcome(exitCode, (exitCode == 0) && sawResultOk, reportText, null);
+                    String reportText = Files.isRegularFile(reportFile)
+                          ? Files.readString(reportFile, StandardCharsets.UTF_8) : null;
+                    return new WorkerOutcome(exitCode, reportText, null);
                 } finally {
                     activeProcess = null;
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
                 LOGGER.log(Level.WARNING, "Background conversion worker was interrupted", ex);
-                return new WorkerOutcome(1, false, null, "Conversion interrupted.");
+                return new WorkerOutcome(1, null, "Conversion interrupted.");
             } catch (Exception ex) {
                 LOGGER.log(Level.SEVERE, "Background conversion worker failed", ex);
-                return new WorkerOutcome(1, false, null, ex.getClass().getSimpleName() + ": " + ex.getMessage());
+                return new WorkerOutcome(1, null, ex.getClass().getSimpleName() + ": " + ex.getMessage());
             }
         }
 
@@ -770,7 +770,7 @@ public final class ConverterFrame extends JFrame {
             try {
                 WorkerOutcome outcome = get();
                 lastOutputDir = options.outputDir();
-                Path mdPath = options.outputDir().resolve("translation-report.md");
+                Path mdPath = options.outputDir().resolve(REPORT_FILE_NAME);
                 lastReportMarkdown = Files.isRegularFile(mdPath) ? mdPath : null;
 
                 openOutputButton.setEnabled(Files.isDirectory(lastOutputDir));
@@ -784,15 +784,16 @@ public final class ConverterFrame extends JFrame {
                     reportArea.setText("Conversion failed: " + outcome.errorMessage());
                 }
 
-                if (outcome.resultOk()) {
+                if (outcome.exitCode() == 0) {
+                    String result = options.verify() ? "Conversion succeeded and verified" : "Conversion finished, not verified";
                     boolean hasWarnings = (outcome.reportMarkdown() != null)
                           && outcome.reportMarkdown().contains("## Warnings & Unmapped Items");
                     if (hasWarnings) {
-                        bannerLabel.setText("Conversion succeeded (Verified OK) with warnings — review report below.");
+                        bannerLabel.setText(result + ", with warnings. Review the report below.");
                         bannerLabel.setForeground(COLOR_WARN);
                     } else {
-                        bannerLabel.setText("Conversion succeeded — Verified OK.");
-                        bannerLabel.setForeground(COLOR_OK);
+                        bannerLabel.setText(result + ".");
+                        bannerLabel.setForeground(options.verify() ? COLOR_OK : COLOR_WARN);
                     }
                 } else {
                     String err = (outcome.errorMessage() != null)

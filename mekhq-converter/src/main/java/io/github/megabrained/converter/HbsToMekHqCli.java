@@ -54,7 +54,7 @@ import io.github.megabrained.converter.report.TranslationReport;
  *
  * <p>When invoked with no arguments or with {@code --gui}, launches the Swing desktop GUI. When invoked with CLI
  * flags ({@code --input}, {@code --mekhq}, {@code --out}, etc.), executes headlessly and prints a concise summary
- * ending in {@code RESULT=OK} or {@code RESULT=FAILED}.</p>
+ * ending in {@code RESULT=OK}, {@code RESULT=FAILED}, or {@code RESULT=UNVERIFIED} (with {@code --no-verify}).</p>
  */
 public final class HbsToMekHqCli {
     private static final Logger LOGGER = Logger.getLogger(HbsToMekHqCli.class.getName());
@@ -196,12 +196,9 @@ public final class HbsToMekHqCli {
         System.out.println("Warnings: " + report.getConverterWarnings().size());
         System.out.println("Translation Report (MD): " + result.reportMarkdownFile());
         System.out.println("Translation Report (JSON): " + result.reportJsonFile());
-        if (report.getVerification() != null) {
-            System.out.println("Verification: " + report.getVerification().statusText());
-            if (report.getVerification().error() != null) {
-                System.err.println("Verification Detail: " + report.getVerification().error());
-            }
+        if (report.getVerification().error() != null) {
+            System.err.println("Verification Detail: " + report.getVerification().error());
         }
-        System.out.println(result.verifiedOk() ? "RESULT=OK" : "RESULT=FAILED");
+        System.out.println(report.getVerification().statusText());
     }
 }

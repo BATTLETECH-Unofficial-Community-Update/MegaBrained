@@ -85,6 +85,7 @@ import megamek.common.units.Entity;
 import megamek.common.units.Mek;
 import megamek.common.units.Tank;
 import megamek.logging.MMLogger;
+import mekhq.MHQOptions;
 import mekhq.MekHQ;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.CampaignEventProcessor;
@@ -117,6 +118,7 @@ public final class CampaignBuilder {
     private static final MMLogger LOGGER = MMLogger.create(CampaignBuilder.class);
     private static final int LANCE_SIZE = 4;
     private static final int DEFAULT_AGE = 30;
+    private static final int HBS_XP_PER_MEKHQ_XP = 500;
     private static final int COMMANDER_RANK_INDEX = Rank.RO_MIN + 3; // O4 Captain in SSLDF
     // Matches MekHQ's official "1 - New Players Start Here" & "2 - Veteran Experience" presets
     private static final int[] DEFAULT_SPA_BONUS_BY_EXP = { -10, -10, -2, 0, 1, 2, 3 };
@@ -176,7 +178,7 @@ public final class CampaignBuilder {
         Path outputUserDataDir = options.outputDir().resolve("userdata");
         List<Path> generatedCustomUnitFiles = new ArrayList<>();
         PlanetarySystem startSystem;
-        Path campaignFile = options.outputDir().resolve(campaignSlug + ".cpnx.gz");
+        Path campaignFile = unusedCampaignFile(options.outputDir(), campaignSlug);
         int expectedUnitCount;
         int expectedPersonnelCount;
 
@@ -357,10 +359,6 @@ public final class CampaignBuilder {
             // Preserve non-MekHQ campaign context (Argo upgrades, source runtime, mods) in root formation description
             rootFormation.setDescription(buildCampaignNotes(export, report));
 
-            // Do not dump custom MTFs into MekHQ's install directory on reload; keep them clean inside userdata/
-            MekHQ.getMHQOptions().setWriteCustomsToXML(false);
-            MekHQ.getMHQOptions().setWriteAllUnitsToXML(false);
-
             writeCampaignGzipXml(campaign, campaignFile);
             report.setOutputCampaignFile(campaignFile.toString());
 
@@ -396,7 +394,7 @@ public final class CampaignBuilder {
             }
         } else {
             report.setVerification(new TranslationReport.VerificationSummary(
-                  false, true, "SKIPPED (--no-verify)", 0, 0, null, null, null));
+                  false, true, "RESULT=UNVERIFIED", 0, 0, null, null, null));
         }
 
         Path reportJsonFile = options.outputDir().resolve("translation-report.json");
@@ -443,8 +441,7 @@ public final class CampaignBuilder {
         person.setJoinedCampaign(hireDate);
 
         if (pilot.experienceUnspent() > 0) {
-            // Convert HBS unspent XP into a modest MekHQ XP pool (HBS XP is roughly 1000x MekHQ XP scale)
-            int mekhqXp = Math.max(1, pilot.experienceUnspent() / 500);
+            int mekhqXp = Math.max(1, pilot.experienceUnspent() / HBS_XP_PER_MEKHQ_XP);
             person.setXPDirect(mekhqXp);
         }
 
@@ -473,31 +470,27 @@ public final class CampaignBuilder {
         }
         portraitStager.stagePortrait(person, pilot, report);
 
-        // Preserve combat kill tally via MekHQ Kill records
-        if (pilot.meksKilled() > 0) {
-            campaign.addKill(new Kill(
-                  person.getId(),
-                  pilot.meksKilled() + " BattleMek(s) (HBS BattleTech record)",
-                  pilot.callsign(),
-                  currentDate,
-                  null,
-                  0,
-                  0,
-                  Entity.ETYPE_MEK));
-        }
-        if (pilot.othersKilled() > 0) {
-            campaign.addKill(new Kill(
-                  person.getId(),
-                  pilot.othersKilled() + " vehicle/turret unit(s) (HBS BattleTech record)",
-                  pilot.callsign(),
-                  currentDate,
-                  null,
-                  0,
-                  0,
-                  Entity.ETYPE_TANK));
-        }
+        addKills(campaign, person, pilot.meksKilled(), "BattleMek", Entity.ETYPE_MEK);
+        addKills(campaign, person, pilot.othersKilled(), "Vehicle or turret", Entity.ETYPE_TANK);
 
         return person;
+    }
+
+    /**
+     * Adds one kill record per HBS kill, because MekHQ counts a pilot's kills by counting records.
+     */
+    private static void addKills(Campaign campaign, Person person, int count, String killed, long unitType) {
+        for (int i = 0; i < count; i++) {
+            campaign.addKill(new Kill(
+                  person.getId(),
+                  killed + " (HBS BattleTech)",
+                  person.getCallsign(),
+                  campaign.getLocalDate(),
+                  null,
+                  0,
+                  0,
+                  unitType));
+        }
     }
 
     private void addExportedTechPersonnel(
@@ -917,13 +910,39 @@ public final class CampaignBuilder {
         unit.resetPilotAndEntity();
     }
 
+    /**
+     * Picks a save name that is not taken, so converting a company again never replaces a campaign the player may have
+     * played since.
+     */
+    private static Path unusedCampaignFile(Path outputDir, String campaignSlug) {
+        Path candidate = outputDir.resolve(campaignSlug + ".cpnx.gz");
+        for (int copy = 2; Files.exists(candidate); copy++) {
+            candidate = outputDir.resolve(campaignSlug + "-" + copy + ".cpnx.gz");
+        }
+        return candidate;
+    }
+
+    /**
+     * Writes the campaign without embedding the custom units, which are staged as files in {@code userdata/}. MekHQ
+     * reads that choice from the player's stored preferences, so their own values are put back afterwards.
+     */
     private static void writeCampaignGzipXml(Campaign campaign, Path outputFile) throws IOException {
-        Files.createDirectories(outputFile.getParent());
-        try (GZIPOutputStream gzip = new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(outputFile)));
-              OutputStreamWriter osw = new OutputStreamWriter(gzip, StandardCharsets.UTF_8);
-              PrintWriter writer = new PrintWriter(osw)) {
+        MHQOptions mekhqOptions = MekHQ.getMHQOptions();
+        boolean writeCustoms = mekhqOptions.getWriteCustomsToXML();
+        boolean writeAllUnits = mekhqOptions.getWriteAllUnitsToXML();
+        try (PrintWriter writer = new PrintWriter(new OutputStreamWriter(
+              new GZIPOutputStream(new BufferedOutputStream(Files.newOutputStream(outputFile))),
+              StandardCharsets.UTF_8))) {
+            mekhqOptions.setWriteCustomsToXML(false);
+            mekhqOptions.setWriteAllUnitsToXML(false);
             campaign.writeToXML(writer, false);
-            writer.flush();
+            writer.close();
+            if (writer.checkError()) {
+                throw new IOException("Could not write the whole campaign file: " + outputFile);
+            }
+        } finally {
+            mekhqOptions.setWriteCustomsToXML(writeCustoms);
+            mekhqOptions.setWriteAllUnitsToXML(writeAllUnits);
         }
     }
 

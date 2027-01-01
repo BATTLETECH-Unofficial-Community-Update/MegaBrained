@@ -46,12 +46,16 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
 
 import io.github.megabrained.converter.campaign.CampaignBuilder;
 import io.github.megabrained.converter.campaign.ConversionOptions;
 import io.github.megabrained.converter.campaign.ConversionResult;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
+import io.github.megabrained.converter.model.HbsExport;
+import io.github.megabrained.converter.model.HbsExportLoader;
 import io.github.megabrained.converter.report.TranslationReport;
+import mekhq.MekHQ;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -152,6 +156,43 @@ class CampaignConversionIntegrationTest {
         assertEquals(7, result.report().getVerification().reloadedPersonnel());
         assertNotNull(result.report().getGeneratedSupport());
         assertFalse(result.report().getGeneratedSupport().enabled());
+    }
+
+    @Test
+    void repeatedConversion_keepsEarlierSaveAndMekHqSettings(@TempDir Path tempDir) throws Exception {
+        Path playedSave = tempDir.resolve("markham-s-marauders.cpnx.gz");
+        Files.writeString(playedSave, "played for months");
+        boolean writeCustomsBefore = MekHQ.getMHQOptions().getWriteCustomsToXML();
+        try {
+            MekHQ.getMHQOptions().setWriteCustomsToXML(true);
+
+            ConversionResult result = new CampaignBuilder().convert(new ConversionOptions(
+                  sampleExport(), mekhqDir(), tempDir, null, null, false, false, false));
+
+            assertEquals("played for months", Files.readString(playedSave));
+            assertEquals(tempDir.resolve("markham-s-marauders-2.cpnx.gz"), result.campaignFile());
+            assertEquals("RESULT=UNVERIFIED", result.report().getVerification().statusText());
+            assertTrue(MekHQ.getMHQOptions().getWriteCustomsToXML());
+        } finally {
+            MekHQ.getMHQOptions().setWriteCustomsToXML(writeCustomsBefore);
+        }
+    }
+
+    @Test
+    void hbsKills_countOneByOneInMekHq(@TempDir Path tempDir) throws Exception {
+        HbsExport export = new HbsExportLoader().load(sampleExport()).export();
+        int hbsKills = export.personnel().stream().mapToInt(p -> p.meksKilled() + p.othersKilled()).sum();
+        assertTrue(hbsKills > export.personnel().size(), "The sample needs pilots with several kills");
+
+        ConversionResult result = new CampaignBuilder().convert(new ConversionOptions(
+              sampleExport(), mekhqDir(), tempDir, null, null, false, false, false));
+
+        int mekhqKills;
+        try (GZIPInputStream save = new GZIPInputStream(Files.newInputStream(result.campaignFile()))) {
+            String xml = new String(save.readAllBytes(), StandardCharsets.UTF_8);
+            mekhqKills = xml.split("<kill>", -1).length - 1;
+        }
+        assertEquals(hbsKills, mekhqKills);
     }
 
     @Test
