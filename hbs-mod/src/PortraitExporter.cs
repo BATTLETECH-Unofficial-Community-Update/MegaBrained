@@ -302,7 +302,7 @@ namespace MegaBrained
         /// <c>Texture2D.ReadPixels</c> + <c>ImageConversion.EncodeToPNG</c>) so both readable and
         /// non-readable/compressed textures export cleanly without throwing.
         /// </summary>
-        private static bool TryWriteTexturePng(Texture sourceTexture, Rect? cropRect, string outputPath, out string error)
+        internal static bool TryWriteTexturePng(Texture sourceTexture, Rect? cropRect, string outputPath, out string error)
         {
             error = null;
             if (sourceTexture == null || sourceTexture.width <= 0 || sourceTexture.height <= 0)

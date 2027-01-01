@@ -38,12 +38,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.Image;
+import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
+import javax.imageio.ImageIO;
 
 import io.github.megabrained.converter.campaign.MekHqBootstrap;
 import io.github.megabrained.converter.mapping.AbilityMapTable;
@@ -57,10 +63,13 @@ import io.github.megabrained.converter.model.ReputationEntry;
 import io.github.megabrained.converter.model.ShipInfo;
 import io.github.megabrained.converter.model.UnitInfo;
 import io.github.megabrained.converter.report.TranslationReport;
+import io.github.megabrained.converter.unit.ArgoArtStager;
 import io.github.megabrained.converter.unit.ArgoDropshipBuilder;
 import io.github.megabrained.converter.unit.CustomMtfBuilder;
 import io.github.megabrained.converter.unit.DamageApplier;
 import io.github.megabrained.converter.unit.UnitResolver;
+import megamek.client.ui.tileset.MekTileset;
+import megamek.client.ui.util.FluffImageHelper;
 import megamek.common.bays.BattleArmorBay;
 import megamek.common.bays.Bay;
 import megamek.common.bays.HeavyVehicleBay;
@@ -70,6 +79,7 @@ import megamek.common.loaders.MekSummary;
 import megamek.common.loaders.MekSummaryCache;
 import megamek.common.options.IOption;
 import megamek.common.options.PilotOptions;
+import megamek.common.preference.ClientPreferences;
 import mekhq.campaign.Campaign;
 import mekhq.campaign.CampaignFactory;
 import mekhq.campaign.personnel.Person;
@@ -361,7 +371,9 @@ class MappingTablesAndMathTest {
               List.of("argoUpgrade_drive1", "argoUpgrade_mechBay3", "argoUpgrade_pod2",
                     "argoUpgrade_medBay2", "argoUpgrade_structure1"),
               0,
-              0);
+              0,
+              null,
+              null);
 
         Path outputUserData = tempDir.resolve("out/userdata");
         Path externalUserData = tempDir.resolve("ext-userdata");
@@ -384,6 +396,82 @@ class MappingTablesAndMathTest {
         assertTrue(mekCapacity >= 18.0, "Expected >= 18 Mek bays, got " + mekCapacity);
         assertTrue(vehCapacity >= 4.0, "Expected >= 4 heavy vehicle bays, got " + vehCapacity);
         assertTrue(baCapacity >= 4.0, "Expected >= 4 Battle Armor bays, got " + baCapacity);
+    }
+
+    @Test
+    void argoArtStager_builds84x72SpriteMergesMeksetAndResolvesInMegaMek(@TempDir Path tempDir) throws Exception {
+        Path exportDir = tempDir.resolve("export");
+        Path shipDir = exportDir.resolve("ship");
+        Files.createDirectories(shipDir);
+
+        // Synthetic wide horizontal transparent ship silhouette matching retail uixTxrIndc_argoThumbnail aspect
+        BufferedImage rawSprite = new BufferedImage(262, 179, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = rawSprite.createGraphics();
+        g.setColor(new Color(140, 150, 160, 255));
+        g.fillRect(20, 60, 220, 60);
+        g.setColor(new Color(20, 20, 20, 255));
+        g.drawRect(20, 60, 220, 60);
+        g.dispose();
+        ImageIO.write(rawSprite, "png", shipDir.resolve("argo-sprite.png").toFile());
+
+        BufferedImage rawFluff = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D fg = rawFluff.createGraphics();
+        fg.setColor(new Color(180, 180, 190, 255));
+        fg.fillOval(32, 32, 192, 192);
+        fg.dispose();
+        ImageIO.write(rawFluff, "png", shipDir.resolve("argo-fluff.png").toFile());
+
+        ShipInfo argo = new ShipInfo(
+              "Argo", "argo", "Argo", List.of("argoUpgrade_mechBay2"), 0, 0,
+              "ship/argo-sprite.png", "ship/argo-fluff.png");
+
+        Path outUserData = tempDir.resolve("out/userdata");
+        Path extUserData = tempDir.resolve("ext-userdata");
+        Path extMekset = extUserData.resolve("data/images/units/localclient_mekset.txt");
+        Files.createDirectories(extMekset.getParent());
+        Files.writeString(extMekset,
+              "### Add new entries between this and end ###\nexact \"Atlas AS7-D\" \"meks/custom.png\"\n### End ###\n",
+              StandardCharsets.UTF_8);
+
+        ArgoDropshipBuilder.BuildResult argoBuild = ArgoDropshipBuilder.buildAndValidate(
+              argo, 8, 0, 0, 10, outUserData, extUserData);
+        assertTrue(argoBuild.success(), () -> "Argo BLK failed: " + argoBuild.errorMessage());
+
+        ArgoArtStager.ArtStageResult art = ArgoArtStager.stageArgoArt(argo, exportDir, outUserData, extUserData);
+        assertTrue(art.spriteStaged());
+        assertTrue(art.fluffStaged());
+
+        // Second run must be idempotent without duplicating the Argo line in localclient_mekset.txt
+        ArgoArtStager.stageArgoArt(argo, exportDir, outUserData, extUserData);
+        String mergedMekset = Files.readString(extMekset, StandardCharsets.UTF_8);
+        assertTrue(mergedMekset.contains("exact \"Atlas AS7-D\" \"meks/custom.png\""));
+        assertEquals(1, mergedMekset.split("dropships/argo\\.png", -1).length - 1);
+
+        Path stagedSprite = outUserData.resolve("data/images/units/dropships/argo.png");
+        BufferedImage loadedSprite = ImageIO.read(stagedSprite.toFile());
+        assertEquals(ArgoArtStager.SPRITE_WIDTH, loadedSprite.getWidth());
+        assertEquals(ArgoArtStager.SPRITE_HEIGHT, loadedSprite.getHeight());
+        assertEquals(0, (loadedSprite.getRGB(0, 0) >>> 24) & 0xFF, "Corner pixels must remain transparent");
+
+        // Verify live MegaMek MekTileset parses our localclient_mekset.txt and loads the 84x72 Argo sprite
+        MekTileset tileset = new MekTileset(outUserData.resolve("data/images/units").toFile());
+        tileset.loadFromFile("localclient_mekset.txt");
+        MekTileset.MekEntry entry = tileset.entryFor(argoBuild.dropship(), -1);
+        assertNotNull(entry);
+        assertEquals("dropships/argo.png", entry.getImageFile());
+        Image loadedImg = tileset.imageFor(argoBuild.dropship());
+        assertNotNull(loadedImg, "MekTileset failed to load staged Argo sprite");
+
+        // Verify live MegaMek FluffImageHelper resolves our staged Argo.png via userDir
+        String prevUserDir = System.getProperty(ClientPreferences.USER_DIR_PROPERTY);
+        System.setProperty(ClientPreferences.USER_DIR_PROPERTY, outUserData.toAbsolutePath().normalize().toString());
+        try {
+            String fluffPath = FluffImageHelper.getFluffImagePath(argoBuild.dropship());
+            assertNotNull(fluffPath, "FluffImageHelper did not find staged Argo.png");
+            assertTrue(fluffPath.endsWith("Argo.png"), () -> "Unexpected fluff path: " + fluffPath);
+        } finally {
+            MekHqBootstrap.restoreUserDir(prevUserDir);
+        }
     }
 
     private static PilotInfo stubPilot(String guid, String callsign, List<String> tags, List<String> abilities) {

@@ -217,6 +217,12 @@ namespace MegaBrained
 
         [JsonProperty("shipLoanMonthlyPayment")]
         public int ShipLoanMonthlyPayment { get; set; }
+
+        [JsonProperty("spriteFile", NullValueHandling = NullValueHandling.Ignore)]
+        public string SpriteFile { get; set; }
+
+        [JsonProperty("fluffFile", NullValueHandling = NullValueHandling.Ignore)]
+        public string FluffFile { get; set; }
     }
 
     public sealed class ReputationEntry

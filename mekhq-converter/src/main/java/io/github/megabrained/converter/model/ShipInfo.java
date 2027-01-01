@@ -48,6 +48,9 @@ import jakarta.annotation.Nullable;
  * @param purchasedUpgrades      purchased ship upgrade IDs
  * @param shipLoanMonths         remaining loan months
  * @param shipLoanMonthlyPayment monthly ship loan payment
+ * @param spriteFile             optional exported retail ship sprite path relative to {@code hbs-export.json}
+ * @param fluffFile              optional exported retail ship fluff illustration path relative to
+ *                               {@code hbs-export.json}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ShipInfo(
@@ -56,7 +59,9 @@ public record ShipInfo(
       @Nullable String curDropshipName,
       @Nullable List<String> purchasedUpgrades,
       int shipLoanMonths,
-      int shipLoanMonthlyPayment) {
+      int shipLoanMonthlyPayment,
+      @Nullable String spriteFile,
+      @Nullable String fluffFile) {
 
     public ShipInfo {
         purchasedUpgrades = (purchasedUpgrades == null) ? List.of() : List.copyOf(purchasedUpgrades);

@@ -72,6 +72,7 @@ import io.github.megabrained.converter.model.TechRoster;
 import io.github.megabrained.converter.model.UnitInfo;
 import io.github.megabrained.converter.portrait.PortraitStager;
 import io.github.megabrained.converter.report.TranslationReport;
+import io.github.megabrained.converter.unit.ArgoArtStager;
 import io.github.megabrained.converter.unit.ArgoDropshipBuilder;
 import io.github.megabrained.converter.unit.CustomMtfBuilder;
 import io.github.megabrained.converter.unit.DamageApplier;
@@ -319,11 +320,12 @@ public final class CampaignBuilder {
             int activePilotCount = (int) pilotInfoByGuid.values().stream()
                   .filter(p -> !p.isDeceased()).count();
 
-            // DropShip handling (canonical Leopard/Union or generated construction-legal Argo BLK)
+            // DropShip handling (canonical Leopard/Union or generated construction-legal Argo BLK + retail ship art)
             Unit dropShipUnit = handleShip(
                   campaign,
                   export.ship(),
                   unitResolver,
+                  exportBaseDir,
                   activeMekCount,
                   activeVehicleCount,
                   activeBaCount,
@@ -688,6 +690,7 @@ public final class CampaignBuilder {
           Campaign campaign,
           ShipInfo ship,
           UnitResolver unitResolver,
+          Path exportBaseDir,
           int activeMekCount,
           int activeVehicleCount,
           int activeBaCount,
@@ -750,8 +753,12 @@ public final class CampaignBuilder {
                 if (argoResult.blkFile() != null) {
                     generatedCustomUnitFiles.add(argoResult.blkFile());
                 }
+                ArgoArtStager.ArtStageResult artResult = ArgoArtStager.stageArgoArt(
+                      ship, exportBaseDir, outputUserDataDir, externalUserDir);
+                List<String> combinedNotes = new ArrayList<>(argoResult.notes());
+                combinedNotes.addAll(artResult.notes());
                 String unitName = argoResult.dropship().getShortNameRaw();
-                String note = String.join("; ", argoResult.notes());
+                String note = String.join("; ", combinedNotes);
                 report.setShip(new TranslationReport.ShipDecision(
                       ship.curDropship(),
                       ship.curDropshipName(),

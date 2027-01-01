@@ -271,5 +271,25 @@ namespace MegaBrained.Tests
             Assert.Equal("#FF0080", SnapshotHelpers.ToHexRgb(1.5f, -0.2f, 0.5f));
             Assert.Equal("#000000", SnapshotHelpers.ToHexRgb(float.NaN, 0f, 0f));
         }
+
+        [Fact]
+        public void ShipInfo_OptionalArtFields_RoundTripAndOmitWhenNull()
+        {
+            var withoutArt = new ShipInfo { CurDropship = "Leopard" };
+            string jsonWithout = JsonConvert.SerializeObject(withoutArt);
+            Assert.DoesNotContain("spriteFile", jsonWithout);
+            Assert.DoesNotContain("fluffFile", jsonWithout);
+
+            var withArt = new ShipInfo
+            {
+                CurDropship = "Argo",
+                SpriteFile = "ship/argo-sprite.png",
+                FluffFile = "ship/argo-fluff.png"
+            };
+            string jsonWith = JsonConvert.SerializeObject(withArt);
+            ShipInfo roundTripped = JsonConvert.DeserializeObject<ShipInfo>(jsonWith);
+            Assert.Equal("ship/argo-sprite.png", roundTripped.SpriteFile);
+            Assert.Equal("ship/argo-fluff.png", roundTripped.FluffFile);
+        }
     }
 }

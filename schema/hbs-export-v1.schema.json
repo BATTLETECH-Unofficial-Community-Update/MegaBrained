@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/InternetDadCo/MegaBrained/schema/hbs-export-v1.schema.json",
   "title": "HBS BattleTech Campaign Export Snapshot (hbs-export/v1)",
@@ -104,7 +104,9 @@
         "curDropshipName": { "type": ["string", "null"] },
         "purchasedUpgrades": { "type": "array", "items": { "type": "string" } },
         "shipLoanMonths": { "type": "integer" },
-        "shipLoanMonthlyPayment": { "type": "integer" }
+        "shipLoanMonthlyPayment": { "type": "integer" },
+        "spriteFile": { "type": ["string", "null"] },
+        "fluffFile": { "type": ["string", "null"] }
       }
     },
     "reputation": {

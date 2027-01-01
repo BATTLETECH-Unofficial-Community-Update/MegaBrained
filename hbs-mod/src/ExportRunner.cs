@@ -212,6 +212,18 @@ namespace MegaBrained
                 fatalError = ex;
             }
 
+            if (fatalError == null && buildResult != null)
+            {
+                try
+                {
+                    ShipArtExporter.ExportShipArt(buildResult.Snapshot, exportDir);
+                }
+                catch (Exception ex)
+                {
+                    ModEntry.LogWarning("Ship artwork export skipped due to error: " + ex.Message);
+                }
+            }
+
             if (fatalError == null && buildResult != null && settings.ExportPortraits)
             {
                 yield return StartCoroutine(
