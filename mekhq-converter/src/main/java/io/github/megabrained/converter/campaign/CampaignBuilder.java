@@ -58,6 +58,7 @@ import java.util.zip.GZIPOutputStream;
 import io.github.megabrained.converter.mapping.AbilityMapper;
 import io.github.megabrained.converter.mapping.FactionMapper;
 import io.github.megabrained.converter.mapping.MappingTables;
+import io.github.megabrained.converter.mapping.PersonalityMapper;
 import io.github.megabrained.converter.mapping.SkillMapper;
 import io.github.megabrained.converter.mapping.SystemMapper;
 import io.github.megabrained.converter.model.CompanyInfo;
@@ -71,6 +72,7 @@ import io.github.megabrained.converter.model.TechRoster;
 import io.github.megabrained.converter.model.UnitInfo;
 import io.github.megabrained.converter.portrait.PortraitStager;
 import io.github.megabrained.converter.report.TranslationReport;
+import io.github.megabrained.converter.unit.ArgoDropshipBuilder;
 import io.github.megabrained.converter.unit.CustomMtfBuilder;
 import io.github.megabrained.converter.unit.DamageApplier;
 import io.github.megabrained.converter.unit.UnitResolver;
@@ -87,6 +89,8 @@ import mekhq.campaign.Campaign;
 import mekhq.campaign.CampaignEventProcessor;
 import mekhq.campaign.CampaignFactory;
 import mekhq.campaign.Kill;
+import mekhq.campaign.campaignOptions.CampaignOption;
+import mekhq.campaign.campaignOptions.CampaignOptions;
 import mekhq.campaign.finances.Money;
 import mekhq.campaign.finances.enums.TransactionType;
 import mekhq.campaign.force.Formation;
@@ -113,6 +117,8 @@ public final class CampaignBuilder {
     private static final int LANCE_SIZE = 4;
     private static final int DEFAULT_AGE = 30;
     private static final int COMMANDER_RANK_INDEX = Rank.RO_MIN + 3; // O4 Captain in SSLDF
+    // Matches MekHQ's official "1 - New Players Start Here" & "2 - Veteran Experience" presets
+    private static final int[] DEFAULT_SPA_BONUS_BY_EXP = { -10, -10, -2, 0, 1, 2, 3 };
 
     /**
      * Converts an HBS BattleTech export snapshot to a MekHQ campaign save and accompanying reports.
@@ -167,13 +173,16 @@ public final class CampaignBuilder {
         MekHQ.registerHandler(eventProcessor);
 
         Path outputUserDataDir = options.outputDir().resolve("userdata");
-        List<Path> generatedCustomMtfs = new ArrayList<>();
+        List<Path> generatedCustomUnitFiles = new ArrayList<>();
         PlanetarySystem startSystem;
         Path campaignFile = options.outputDir().resolve(campaignSlug + ".cpnx.gz");
         int expectedUnitCount;
         int expectedPersonnelCount;
 
         try {
+            // Enable MekHQ SPAs, Edge, Toughness, Personalities, and Vessel Blob Crew (matching MekHQ's standard presets)
+            configureCampaignOptions(campaign);
+
             // Configure company identity, dates, faction, rank system, and planetary location
             PlayerForce playerForce = campaign.getPlayerForce();
             campaign.setLocalDate(currentDate);
@@ -278,6 +287,9 @@ public final class CampaignBuilder {
             DamageApplier damageApplier = new DamageApplier(customMtfBuilder);
 
             Map<String, Unit> unitByGuid = new LinkedHashMap<>();
+            int activeMekCount = 0;
+            int activeVehicleCount = 0;
+            int activeBaCount = 0;
 
             for (UnitInfo unitInfo : export.units()) {
                 Unit created = buildCombatUnit(
@@ -289,15 +301,37 @@ public final class CampaignBuilder {
                       outputUserDataDir,
                       options.userDir(),
                       currentDate.getYear(),
-                      generatedCustomMtfs,
+                      generatedCustomUnitFiles,
                       report);
                 if (created != null) {
                     unitByGuid.put(unitInfo.guid(), created);
+                    Entity e = created.getEntity();
+                    if (created.isBattleArmor()) {
+                        activeBaCount++;
+                    } else if (e instanceof Tank) {
+                        activeVehicleCount++;
+                    } else if (e instanceof Mek) {
+                        activeMekCount++;
+                    }
                 }
             }
 
-            // DropShip handling (Leopard / Union as unit; Argo preserved in campaign notes + report)
-            Unit dropShipUnit = handleShip(campaign, export.ship(), unitResolver, report);
+            int activePilotCount = (int) pilotInfoByGuid.values().stream()
+                  .filter(p -> !p.isDeceased()).count();
+
+            // DropShip handling (canonical Leopard/Union or generated construction-legal Argo BLK)
+            Unit dropShipUnit = handleShip(
+                  campaign,
+                  export.ship(),
+                  unitResolver,
+                  activeMekCount,
+                  activeVehicleCount,
+                  activeBaCount,
+                  activePilotCount,
+                  outputUserDataDir,
+                  options.userDir(),
+                  generatedCustomUnitFiles,
+                  report);
 
             // Reconstruct lance formations and assign paired pilots
             buildFormationsAndAssignments(
@@ -338,7 +372,7 @@ public final class CampaignBuilder {
         boolean verifiedOk = true;
         if (options.verify()) {
             String previousUserDir = null;
-            boolean updatedUserDir = !generatedCustomMtfs.isEmpty();
+            boolean updatedUserDir = !generatedCustomUnitFiles.isEmpty();
             if (updatedUserDir) {
                 previousUserDir = MekHqBootstrap.refreshCustomUnits(outputUserDataDir);
             }
@@ -430,7 +464,11 @@ public final class CampaignBuilder {
         person.setBiography(buildPilotBiography(pilot));
 
         skillMapper.applyPilotSkills(person, pilot, isVehicleCrew, report);
-        abilityMapper.applyAbilities(person, pilot, report);
+        PersonalityMapper.applyPersonality(person, pilot, report);
+        int mappedSpas = abilityMapper.applyAbilities(person, pilot, report);
+        if ((mappedSpas == 0) && !pilot.isDeceased()) {
+            abilityMapper.applyMekHqFallbackSpas(campaign, person, pilot, report);
+        }
         portraitStager.stagePortrait(person, pilot, report);
 
         // Preserve combat kill tally via MekHQ Kill records
@@ -632,15 +670,36 @@ public final class CampaignBuilder {
         return mekhqUnit;
     }
 
+    private static void configureCampaignOptions(Campaign campaign) {
+        CampaignOptions opts = campaign.getCampaignOptions();
+        opts.set(CampaignOption.USE_ABILITIES, true);
+        opts.set(CampaignOption.USE_TOUGHNESS, true);
+        opts.set(CampaignOption.USE_EDGE, true);
+        opts.set(CampaignOption.USE_RANDOM_PERSONALITIES, true);
+        opts.set(CampaignOption.USE_BLOB_VESSEL_PILOT, true);
+        opts.set(CampaignOption.USE_BLOB_VESSEL_GUNNER, true);
+        opts.set(CampaignOption.USE_BLOB_VESSEL_CREW, true);
+        for (int expLevel = 0; expLevel < DEFAULT_SPA_BONUS_BY_EXP.length; expLevel++) {
+            campaign.getRandomSkillPreferences().setSpecialAbilityBonus(expLevel, DEFAULT_SPA_BONUS_BY_EXP[expLevel]);
+        }
+    }
+
     private @Nullable Unit handleShip(
           Campaign campaign,
           ShipInfo ship,
           UnitResolver unitResolver,
+          int activeMekCount,
+          int activeVehicleCount,
+          int activeBaCount,
+          int activePilotCount,
+          Path outputUserDataDir,
+          @Nullable Path externalUserDir,
+          List<Path> generatedCustomUnitFiles,
           TranslationReport report) {
         if ((ship.curDropship() == null || ship.curDropship().isBlank())
               && (ship.curDropshipName() == null || ship.curDropshipName().isBlank())) {
             report.setShip(new TranslationReport.ShipDecision(
-                  null, null, "none", null, ship.purchasedUpgrades(), "No DropShip specified in export."));
+                  null, null, "none", null, null, ship.purchasedUpgrades(), "No DropShip specified in export."));
             return null;
         }
 
@@ -657,6 +716,7 @@ public final class CampaignBuilder {
                       ship.curDropshipName(),
                       "dropship_unit",
                       dropShipSummary.getName(),
+                      null,
                       ship.purchasedUpgrades(),
                       note));
                 report.addUnit(new TranslationReport.UnitDecision(
@@ -676,12 +736,53 @@ public final class CampaignBuilder {
             }
         }
 
+        if (ArgoDropshipBuilder.isArgo(ship)) {
+            ArgoDropshipBuilder.BuildResult argoResult = ArgoDropshipBuilder.buildAndValidate(
+                  ship,
+                  activeMekCount,
+                  activeVehicleCount,
+                  activeBaCount,
+                  activePilotCount,
+                  outputUserDataDir,
+                  externalUserDir);
+            if (argoResult.success() && (argoResult.dropship() != null)) {
+                Unit unit = campaign.addNewUnit(argoResult.dropship(), false, 0);
+                if (argoResult.blkFile() != null) {
+                    generatedCustomUnitFiles.add(argoResult.blkFile());
+                }
+                String unitName = argoResult.dropship().getShortNameRaw();
+                String note = String.join("; ", argoResult.notes());
+                report.setShip(new TranslationReport.ShipDecision(
+                      ship.curDropship(),
+                      ship.curDropshipName(),
+                      "custom_argo_blk",
+                      unitName,
+                      argoResult.fileName(),
+                      ship.purchasedUpgrades(),
+                      note));
+                report.addUnit(new TranslationReport.UnitDecision(
+                      "ship-argo",
+                      nonBlank(ship.curDropshipName(), "Argo"),
+                      "dropship",
+                      "custom_blk",
+                      unitName,
+                      argoResult.fileName(),
+                      "",
+                      note));
+                return unit;
+            }
+            String warn = "Failed to generate custom Argo BLK: " + argoResult.errorMessage();
+            LOGGER.warn(warn);
+            report.addWarning(warn);
+        }
+
         String note = "Ship '" + nonBlank(ship.curDropship(), ship.curDropshipName())
               + "' has no canonical MegaMek unit file; preserved in campaign notes and report.";
         report.setShip(new TranslationReport.ShipDecision(
               ship.curDropship(),
               ship.curDropshipName(),
               "notes_only",
+              null,
               null,
               ship.purchasedUpgrades(),
               note));

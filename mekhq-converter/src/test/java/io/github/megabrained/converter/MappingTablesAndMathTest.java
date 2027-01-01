@@ -47,23 +47,38 @@ import java.util.Map;
 
 import io.github.megabrained.converter.campaign.MekHqBootstrap;
 import io.github.megabrained.converter.mapping.AbilityMapTable;
+import io.github.megabrained.converter.mapping.AbilityMapper;
 import io.github.megabrained.converter.mapping.FactionMapper;
 import io.github.megabrained.converter.mapping.MappingTables;
+import io.github.megabrained.converter.mapping.PersonalityMapper;
 import io.github.megabrained.converter.mapping.SkillMapper;
+import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.model.ReputationEntry;
+import io.github.megabrained.converter.model.ShipInfo;
 import io.github.megabrained.converter.model.UnitInfo;
 import io.github.megabrained.converter.report.TranslationReport;
+import io.github.megabrained.converter.unit.ArgoDropshipBuilder;
 import io.github.megabrained.converter.unit.CustomMtfBuilder;
 import io.github.megabrained.converter.unit.DamageApplier;
 import io.github.megabrained.converter.unit.UnitResolver;
+import megamek.common.bays.BattleArmorBay;
+import megamek.common.bays.Bay;
+import megamek.common.bays.HeavyVehicleBay;
+import megamek.common.bays.MekBay;
 import megamek.common.equipment.EquipmentType;
 import megamek.common.loaders.MekSummary;
 import megamek.common.loaders.MekSummaryCache;
 import megamek.common.options.IOption;
 import megamek.common.options.PilotOptions;
+import mekhq.campaign.Campaign;
+import mekhq.campaign.CampaignFactory;
+import mekhq.campaign.personnel.Person;
 import mekhq.campaign.personnel.PersonnelOptions;
 import mekhq.campaign.personnel.SpecialAbility;
 import mekhq.campaign.personnel.skills.SkillType;
+import mekhq.campaign.randomEvents.personalities.Aggression;
+import mekhq.campaign.randomEvents.personalities.PersonalityController;
+import mekhq.campaign.randomEvents.personalities.PersonalityQuirk;
 import mekhq.campaign.universe.Factions;
 import mekhq.campaign.universe.factionStanding.FactionStandings;
 import org.junit.jupiter.api.BeforeAll;
@@ -278,6 +293,109 @@ class MappingTablesAndMathTest {
         assertEquals(2, report.getFactions().size());
         assertEquals(1, report.getConverterWarnings().size());
         assertTrue(report.getConverterWarnings().getFirst().contains("UnmappedNonZeroModFaction"));
+    }
+
+    @Test
+    void skippedStatScalingPassiveTraits_areReportedOnceAcrossAllPilots() {
+        Campaign campaign = CampaignFactory.createCampaign();
+        AbilityMapper mapper = new AbilityMapper(tables.abilities());
+        TranslationReport report = new TranslationReport();
+
+        PilotInfo p1 = stubPilot("p1", "Alpha", List.of(),
+              List.of("TraitDefWeaponHit1", "TraitDefTac1", "TraitDefRefireReduceOne",
+                    "AbilityDef_EmergencyVent", "AbilityDefG5"));
+        PilotInfo p2 = stubPilot("p2", "Bravo", List.of(),
+              List.of("TraitDefWeaponHit1", "TraitDefTac1", "TraitDefRefireReduceOne",
+                    "AbilityDef_EmergencyVent"));
+
+        Person person1 = new Person("Alpha", "One", campaign, "MERC");
+        Person person2 = new Person("Bravo", "Two", campaign, "MERC");
+
+        assertEquals(1, mapper.applyAbilities(person1, p1, report));
+        assertEquals(0, mapper.applyAbilities(person2, p2, report));
+
+        // Only the 1 mapped SPA appears in the per-pilot table; all 4 passive traits are deduplicated once
+        assertEquals(1, report.getAbilities().size());
+        assertEquals("multi_tasker", report.getAbilities().getFirst().spaKey());
+        assertEquals(4, report.getSkippedPassiveTraits().size());
+        for (TranslationReport.SkippedPassiveTrait skipped : report.getSkippedPassiveTraits()) {
+            assertEquals(2, skipped.pilotCount(), "Expected pilotCount=2 for " + skipped.hbsId());
+        }
+        String markdown = report.renderMarkdown();
+        assertTrue(markdown.contains("Skipped Stat-Scaling & Universal Passive Traits (4 unique)"));
+    }
+
+    @Test
+    void personalityMapper_translatesHbsTagsAndFillsToMekHqBaseline() {
+        Campaign campaign = CampaignFactory.createCampaign();
+        TranslationReport report = new TranslationReport();
+
+        PilotInfo tagged = stubPilot("guid-tagged", "Grampa",
+              List.of("pilot_reckless", "pilot_klutz", "pilot_noble"), List.of());
+        Person personTagged = new Person("Grampa", "Tex", campaign, "MERC");
+        PersonalityMapper.applyPersonality(personTagged, tagged, report);
+
+        assertEquals(Aggression.RECKLESS, personTagged.getAggression());
+        assertEquals(PersonalityQuirk.CLUMSY, personTagged.getPersonalityQuirk());
+        assertTrue(personTagged.getConnections() >= 2);
+        assertTrue(personTagged.getWealth() >= 2);
+        assertTrue(!PersonalityController.getPersonalityLabels(personTagged).isBlank());
+        assertTrue((personTagged.getPersonalityDescription() != null)
+              && !personTagged.getPersonalityDescription().isBlank());
+
+        PilotInfo untagged = stubPilot("guid-untagged", "Rookie", List.of("pilot_innersphere"), List.of());
+        Person personUntagged = new Person("Rookie", "Pilot", campaign, "MERC");
+        PersonalityMapper.applyPersonality(personUntagged, untagged, report);
+
+        assertTrue(!PersonalityController.getPersonalityLabels(personUntagged).isBlank());
+        assertEquals(2, report.getPersonalities().size());
+        assertEquals(2, report.getPersonalities().get(1).generatedFillIn().size());
+    }
+
+    @Test
+    void argoDropshipBuilder_generatesConstructionLegalBlk(@TempDir Path tempDir) {
+        ShipInfo argo = new ShipInfo(
+              "Argo",
+              "argo",
+              "Argo",
+              List.of("argoUpgrade_drive1", "argoUpgrade_mechBay3", "argoUpgrade_pod2",
+                    "argoUpgrade_medBay2", "argoUpgrade_structure1"),
+              0,
+              0);
+
+        Path outputUserData = tempDir.resolve("out/userdata");
+        Path externalUserData = tempDir.resolve("ext-userdata");
+        ArgoDropshipBuilder.BuildResult result = ArgoDropshipBuilder.buildAndValidate(
+              argo, 16, 2, 1, 21, outputUserData, externalUserData);
+
+        assertTrue(result.success(), () -> "Argo BLK generation failed: " + result.errorMessage());
+        assertNotNull(result.dropship());
+        assertNotNull(result.blkFile());
+        assertTrue(Files.isRegularFile(result.blkFile()));
+        assertTrue(Files.isRegularFile(externalUserData.resolve("data/mekfiles").resolve(result.fileName())));
+        assertEquals(57_000.0, result.dropship().getWeight(), 0.01);
+        assertEquals(3, result.dropship().getOriginalWalkMP());
+        double mekCapacity = result.dropship().getTransportBays().stream()
+              .filter(b -> b instanceof MekBay).mapToDouble(Bay::getCapacity).sum();
+        double vehCapacity = result.dropship().getTransportBays().stream()
+              .filter(b -> b instanceof HeavyVehicleBay).mapToDouble(Bay::getCapacity).sum();
+        double baCapacity = result.dropship().getTransportBays().stream()
+              .filter(b -> b instanceof BattleArmorBay).mapToDouble(Bay::getCapacity).sum();
+        assertTrue(mekCapacity >= 18.0, "Expected >= 18 Mek bays, got " + mekCapacity);
+        assertTrue(vehCapacity >= 4.0, "Expected >= 4 heavy vehicle bays, got " + vehCapacity);
+        assertTrue(baCapacity >= 4.0, "Expected >= 4 Battle Armor bays, got " + baCapacity);
+    }
+
+    private static PilotInfo stubPilot(String guid, String callsign, List<String> tags, List<String> abilities) {
+        return new PilotInfo(
+              guid, "pilot_" + callsign, false, false, callsign, "Tester", callsign, "Male", "Davion",
+              30, "", 0,
+              4, 0, 4,
+              4, 0, 4,
+              4, 0, 4,
+              4, 0, 4,
+              0, 0, 0, 3, 0, false, 0, 0, 0,
+              abilities, tags, null);
     }
 
     private static UnitInfo stubUnit(

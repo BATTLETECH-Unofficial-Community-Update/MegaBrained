@@ -176,6 +176,55 @@
       "optionGroup": "lvl3Advantages",
       "rationale": "BTA Sure Footing variant maps approximately to Dodge."
     },
+    "AbilityDefG8a": {
+      "policy": "map",
+      "hbsName": "Breaching Shot (BTA)",
+      "spaKey": "sniper",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Breaching Shot variant maps approximately to Sniper."
+    },
+    "AbilityDefP8a": {
+      "policy": "map",
+      "hbsName": "Ace Pilot (BTA)",
+      "spaKey": "maneuvering_ace",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Ace Pilot variant maps to Maneuvering Ace."
+    },
+    "AbilityDefGu8a": {
+      "policy": "map",
+      "hbsName": "Coolant Vent (BTA)",
+      "spaKey": "some_like_it_hot",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Coolant Vent variant maps approximately to Some Like It Hot."
+    },
+    "AbilityDefT8Aa": {
+      "policy": "map",
+      "hbsName": "Master Tactician (BTA)",
+      "spaKey": "tactical_genius",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Master Tactician variant maps directly to Tactical Genius."
+    },
+    "AbilityDefCMDHunter": {
+      "policy": "map",
+      "hbsName": "Bounty Hunter Commander (BTA)",
+      "spaKey": "blood_stalker",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Bounty Hunter commander specialty maps directly to Blood Stalker."
+    },
+    "AbilityDefGrampaTex": {
+      "policy": "map",
+      "hbsName": "Grampa Tex Veteran Instincts (BTA)",
+      "spaKey": "weathered",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA veteran unique ability maps approximately to Weathered."
+    },
+    "AbilityDefTexHealth": {
+      "policy": "map",
+      "hbsName": "Tex Resilience (BTA)",
+      "spaKey": "pain_resistance",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA bonus pilot health ability maps to Pain Resistance."
+    },
     "AbilityDef_EmergencyVent": {
       "policy": "skip",
       "hbsName": "Emergency Vent (BTA)",

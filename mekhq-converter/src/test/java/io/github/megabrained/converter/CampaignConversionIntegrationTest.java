@@ -200,4 +200,36 @@ class CampaignConversionIntegrationTest {
         assertTrue(Files.isRegularFile(outDir.resolve("markham-s-marauders.cpnx.gz")));
         assertTrue(Files.isRegularFile(outDir.resolve("translation-report.md")));
     }
+
+    @Test
+    void argoShipConversion_generatesBlkAndReloadsCleanlyInMekHq(@TempDir Path tempDir) throws Exception {
+        String rawJson = Files.readString(sampleExport(), StandardCharsets.UTF_8);
+        String argoJson = rawJson
+              .replace("\"curDropship\": \"Leopard\"", "\"curDropship\": \"Argo\"")
+              .replace("\"curDropshipDefId\": \"leopard\"", "\"curDropshipDefId\": \"argo\"")
+              .replace("\"curDropshipName\": \"Leopard\"", "\"curDropshipName\": \"Argo\"");
+        Path argoExport = tempDir.resolve("argo-export.json");
+        Files.writeString(argoExport, argoJson, StandardCharsets.UTF_8);
+
+        Path outDir = tempDir.resolve("out-argo");
+        ConversionOptions options = new ConversionOptions(
+              argoExport, mekhqDir(), outDir, null, null, false, true, true);
+
+        ConversionResult result = new CampaignBuilder().convert(options);
+
+        assertTrue(result.verifiedOk(), () -> "Argo reload verification failed: " + result.report().getVerification());
+        TranslationReport report = result.report();
+        assertNotNull(report.getShip());
+        assertEquals("custom_argo_blk", report.getShip().status());
+        assertNotNull(report.getShip().customBlkFile());
+        assertTrue(Files.isRegularFile(outDir.resolve("userdata/data/mekfiles").resolve(
+              report.getShip().customBlkFile())));
+        assertEquals(6, report.getVerification().reloadedUnits());
+        assertEquals(5, report.getPersonalities().size());
+        // With blob vessel crew enabled, Argo should not spam dozens of individual vessel crewmen
+        assertNotNull(report.getGeneratedSupport());
+        assertTrue(report.getGeneratedSupport().unitCrewGenerated() <= 15,
+              () -> "Expected compact vessel crew count with blob crew enabled, got "
+                    + report.getGeneratedSupport().unitCrewGenerated());
+    }
 }

@@ -39,8 +39,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -67,7 +71,9 @@ public final class TranslationReport {
     private int skippedNeutralUnmappedFactions;
 
     private final List<SkillDecision> skills = new ArrayList<>();
+    private final List<PersonalityDecision> personalities = new ArrayList<>();
     private final List<AbilityDecision> abilities = new ArrayList<>();
+    private final Map<String, SkippedPassiveAccumulator> skippedPassiveMap = new LinkedHashMap<>();
     private final List<TechDecision> techs = new ArrayList<>();
     private final List<FactionDecision> factions = new ArrayList<>();
     private final List<UnitDecision> units = new ArrayList<>();
@@ -194,8 +200,20 @@ public final class TranslationReport {
         return skills;
     }
 
+    public List<PersonalityDecision> getPersonalities() {
+        return personalities;
+    }
+
     public List<AbilityDecision> getAbilities() {
         return abilities;
+    }
+
+    public List<SkippedPassiveTrait> getSkippedPassiveTraits() {
+        List<SkippedPassiveTrait> result = new ArrayList<>(skippedPassiveMap.size());
+        for (SkippedPassiveAccumulator acc : skippedPassiveMap.values()) {
+            result.add(new SkippedPassiveTrait(acc.hbsId, acc.pilots.size(), acc.rationale));
+        }
+        return result;
     }
 
     public List<TechDecision> getTechs() {
@@ -238,8 +256,26 @@ public final class TranslationReport {
         skills.add(decision);
     }
 
+    public void addPersonality(PersonalityDecision decision) {
+        personalities.add(decision);
+    }
+
     public void addAbility(AbilityDecision decision) {
         abilities.add(decision);
+    }
+
+    /**
+     * Records an occurrence of a stat-scaling or universal passive trait skipped during ability translation so it is
+     * reported once with a pilot count rather than once per pilot.
+     *
+     * @param hbsId     HBS trait or helper ability ID
+     * @param callsign  pilot callsign
+     * @param rationale explanation for skipping
+     */
+    public void recordSkippedPassiveTrait(String hbsId, String callsign, String rationale) {
+        SkippedPassiveAccumulator acc = skippedPassiveMap.computeIfAbsent(
+              hbsId, key -> new SkippedPassiveAccumulator(key, rationale));
+        acc.pilots.add(callsign);
     }
 
     public void addTech(TechDecision decision) {
@@ -351,6 +387,21 @@ public final class TranslationReport {
             sb.append('\n');
         }
 
+        if (!personalities.isEmpty()) {
+            sb.append("## Pilot Personalities (").append(personalities.size()).append(")\n\n");
+            sb.append("| Callsign | MekHQ Personality Traits | From HBS Tags | MekHQ Fill-In | ATOW Background |\n");
+            sb.append("|---|---|---|---|---|\n");
+            for (PersonalityDecision p : personalities) {
+                sb.append("| ").append(esc(p.callsign()))
+                      .append(" | ").append(esc(p.personalityLabels()))
+                      .append(" | ").append(p.fromHbsTags().isEmpty() ? "-" : esc(String.join(", ", p.fromHbsTags())))
+                      .append(" | ").append(p.generatedFillIn().isEmpty()
+                            ? "-" : esc(String.join(", ", p.generatedFillIn())))
+                      .append(" | ").append(esc(nullSafe(p.atowBackgroundNotes()))).append(" |\n");
+            }
+            sb.append('\n');
+        }
+
         if (!techs.isEmpty()) {
             sb.append("## HBS-Exported Support Techs & Medics (").append(techs.size()).append(")\n\n");
             sb.append("| Name | Role | Skill | Source | Notes |\n");
@@ -399,7 +450,7 @@ public final class TranslationReport {
 
         sb.append("## Abilities & SPAs (").append(abilities.size()).append(")\n\n");
         if (abilities.isEmpty()) {
-            sb.append("No HBS abilities or traits were present.\n\n");
+            sb.append("No individual pilot SPAs were mapped or generated.\n\n");
         } else {
             sb.append("| Pilot | HBS Ability / Trait | Status | MekHQ SPA | Rationale |\n");
             sb.append("|---|---|---|---|---|\n");
@@ -413,9 +464,23 @@ public final class TranslationReport {
             sb.append('\n');
         }
 
-        sb.append("## Units & Custom MTFs (").append(units.size()).append(")\n\n");
+        List<SkippedPassiveTrait> skippedPassives = getSkippedPassiveTraits();
+        if (!skippedPassives.isEmpty()) {
+            sb.append("### Skipped Stat-Scaling & Universal Passive Traits (")
+                  .append(skippedPassives.size()).append(" unique)\n\n");
+            sb.append("| HBS Trait / Helper | Pilots | Rationale |\n");
+            sb.append("|---|---|---|\n");
+            for (SkippedPassiveTrait sp : skippedPassives) {
+                sb.append("| `").append(esc(sp.hbsId())).append('`')
+                      .append(" | ").append(sp.pilotCount())
+                      .append(" | ").append(esc(sp.rationale())).append(" |\n");
+            }
+            sb.append('\n');
+        }
+
+        sb.append("## Units & Custom Unit Files (").append(units.size()).append(")\n\n");
         if (!units.isEmpty()) {
-            sb.append("| HBS Unit | Kind | Resolution | MekHQ Unit | Custom MTF | Damage / Notes |\n");
+            sb.append("| HBS Unit | Kind | Resolution | MekHQ Unit | Custom MTF / BLK | Damage / Notes |\n");
             sb.append("|---|---|---|---|---|---|\n");
             for (UnitDecision u : units) {
                 String details = joinNonBlank(u.damageNotes(), u.notes());
@@ -436,6 +501,9 @@ public final class TranslationReport {
             sb.append("- **Status:** ").append(ship.status());
             if (ship.mekhqUnitName() != null) {
                 sb.append(" -> **").append(ship.mekhqUnitName()).append("**");
+            }
+            if ((ship.customBlkFile() != null) && !ship.customBlkFile().isBlank()) {
+                sb.append(" (`").append(ship.customBlkFile()).append("`)");
             }
             sb.append('\n');
             if (!ship.upgrades().isEmpty()) {
@@ -559,12 +627,37 @@ public final class TranslationReport {
           String notes) {
     }
 
+    public record PersonalityDecision(
+          String callsign,
+          String personalityLabels,
+          List<String> fromHbsTags,
+          List<String> generatedFillIn,
+          String atowBackgroundNotes) {
+    }
+
     public record AbilityDecision(
           String callsign,
           String hbsId,
           String status,
           @Nullable String spaKey,
           String rationale) {
+    }
+
+    public record SkippedPassiveTrait(
+          String hbsId,
+          int pilotCount,
+          String rationale) {
+    }
+
+    private static final class SkippedPassiveAccumulator {
+        private final String hbsId;
+        private final String rationale;
+        private final Set<String> pilots = new LinkedHashSet<>();
+
+        private SkippedPassiveAccumulator(String hbsId, String rationale) {
+            this.hbsId = hbsId;
+            this.rationale = rationale;
+        }
     }
 
     public record FactionDecision(
@@ -605,6 +698,7 @@ public final class TranslationReport {
           @Nullable String shipName,
           String status,
           @Nullable String mekhqUnitName,
+          @Nullable String customBlkFile,
           List<String> upgrades,
           String notes) {
     }

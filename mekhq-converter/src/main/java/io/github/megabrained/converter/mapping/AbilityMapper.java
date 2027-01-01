@@ -35,7 +35,9 @@
 package io.github.megabrained.converter.mapping;
 
 import java.util.Enumeration;
+import java.util.LinkedHashSet;
 import java.util.Objects;
+import java.util.Set;
 
 import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.report.TranslationReport;
@@ -43,13 +45,19 @@ import jakarta.annotation.Nullable;
 import megamek.common.options.IOption;
 import megamek.common.options.PilotOptions;
 import megamek.logging.MMLogger;
+import mekhq.campaign.Campaign;
 import mekhq.campaign.personnel.Person;
+import mekhq.campaign.personnel.generator.DefaultSpecialAbilityGenerator;
 
 /**
- * Applies data-driven HBS ability and trait mappings onto MekHQ {@link Person} special pilot abilities (SPAs).
+ * Applies data-driven HBS ability and trait mappings onto MekHQ {@link Person} special pilot abilities (SPAs),
+ * summarizes repeated stat-scaling passive traits once in the report, and optionally invokes MekHQ's native
+ * {@link DefaultSpecialAbilityGenerator} for experienced pilots who ended up with zero mapped SPAs.
  */
 public final class AbilityMapper {
     private static final MMLogger LOGGER = MMLogger.create(AbilityMapper.class);
+    private static final String PASSIVE_RATIONALE =
+          "Stat-scaling passive trait folded into base MekHQ combat skills.";
 
     private final AbilityMapTable table;
 
@@ -63,14 +71,17 @@ public final class AbilityMapper {
     }
 
     /**
-     * Maps all unlocked HBS abilities and traits on {@code pilot} onto {@code person}, logging every applied,
-     * skipped, or unmapped entry into {@code report}.
+     * Maps all unlocked HBS abilities and traits on {@code pilot} onto {@code person}, logging mapped and unmapped
+     * abilities per pilot and deduplicating skipped stat-scaling passive traits once across the report.
      *
      * @param person target MekHQ person
      * @param pilot  source HBS pilot record
      * @param report translation report
+     *
+     * @return number of MekHQ SPAs successfully applied from HBS abilities
      */
-    public void applyAbilities(Person person, PilotInfo pilot, TranslationReport report) {
+    public int applyAbilities(Person person, PilotInfo pilot, TranslationReport report) {
+        int appliedCount = 0;
         for (String hbsId : pilot.abilityDefNames()) {
             if ((hbsId == null) || hbsId.isBlank()) {
                 continue;
@@ -78,12 +89,7 @@ public final class AbilityMapper {
             AbilityMapTable.AbilityRule rule = table.abilities().get(hbsId);
             if (rule == null) {
                 if (matchesSkipPrefix(hbsId)) {
-                    report.addAbility(new TranslationReport.AbilityDecision(
-                          pilot.callsign(),
-                          hbsId,
-                          "skipped",
-                          null,
-                          "Stat-scaling passive trait folded into base MekHQ combat skills."));
+                    report.recordSkippedPassiveTrait(hbsId, pilot.callsign(), PASSIVE_RATIONALE);
                 } else {
                     report.addAbility(new TranslationReport.AbilityDecision(
                           pilot.callsign(),
@@ -97,12 +103,17 @@ public final class AbilityMapper {
             }
 
             if ("skip".equalsIgnoreCase(rule.policy())) {
-                report.addAbility(new TranslationReport.AbilityDecision(
-                      pilot.callsign(),
-                      hbsId,
-                      "skipped",
-                      null,
-                      nonBlank(rule.rationale(), "Skipped per maps/abilities.json.")));
+                String rationale = nonBlank(rule.rationale(), "Skipped per maps/abilities.json.");
+                if (rule.isPassiveSkip()) {
+                    report.recordSkippedPassiveTrait(hbsId, pilot.callsign(), rationale);
+                } else {
+                    report.addAbility(new TranslationReport.AbilityDecision(
+                          pilot.callsign(),
+                          hbsId,
+                          "skipped",
+                          null,
+                          rationale));
+                }
                 continue;
             }
 
@@ -120,6 +131,7 @@ public final class AbilityMapper {
             String group = nonBlank(rule.optionGroup(), PilotOptions.LVL3_ADVANTAGES);
             boolean applied = acquireVerifiedSpa(person, group, spaKey, rule.choiceValue());
             if (applied) {
+                appliedCount++;
                 report.addAbility(new TranslationReport.AbilityDecision(
                       pilot.callsign(),
                       hbsId,
@@ -138,6 +150,63 @@ public final class AbilityMapper {
                 report.addWarning(msg + " (pilot " + pilot.callsign() + ")");
             }
         }
+        return appliedCount;
+    }
+
+    /**
+     * When a pilot had no HBS-mapped SPAs, delegates to MekHQ's native {@link DefaultSpecialAbilityGenerator} using
+     * the pilot's computed experience level so experienced HBS pilots receive MekHQ's standard SPA roll chance.
+     *
+     * @param campaign parent campaign (with {@code USE_ABILITIES} enabled)
+     * @param person   target MekHQ person
+     * @param pilot    source HBS pilot record
+     * @param report   translation report
+     *
+     * @return number of SPAs added by MekHQ's generator
+     */
+    public int applyMekHqFallbackSpas(
+          Campaign campaign, Person person, PilotInfo pilot, TranslationReport report) {
+        int expLevel = person.getExperienceLevel(
+              campaign.getCampaignOptions(),
+              campaign.getPlayerForce().isClanForce(),
+              campaign.getLocalDate(),
+              false,
+              false);
+        if (expLevel < 0) {
+            return 0;
+        }
+
+        Set<String> before = collectActiveAdvantages(person);
+        DefaultSpecialAbilityGenerator spaGenerator = new DefaultSpecialAbilityGenerator();
+        spaGenerator.setSkillPreferences(campaign.getRandomSkillPreferences());
+        spaGenerator.generateSpecialAbilities(campaign, person, expLevel);
+        Set<String> after = collectActiveAdvantages(person);
+
+        int added = 0;
+        for (String spaKey : after) {
+            if (!before.contains(spaKey)) {
+                added++;
+                report.addAbility(new TranslationReport.AbilityDecision(
+                      pilot.callsign(),
+                      "(MekHQ generator)",
+                      "mekhq_generated",
+                      spaKey,
+                      "Rolled by MekHQ DefaultSpecialAbilityGenerator (expLevel=" + expLevel + ")."));
+            }
+        }
+        return added;
+    }
+
+    private static Set<String> collectActiveAdvantages(Person person) {
+        Set<String> active = new LinkedHashSet<>();
+        for (Enumeration<IOption> e = person.getOptions().getOptions(PilotOptions.LVL3_ADVANTAGES);
+              e.hasMoreElements(); ) {
+            IOption option = e.nextElement();
+            if (option.booleanValue()) {
+                active.add(option.getName());
+            }
+        }
+        return active;
     }
 
     private boolean matchesSkipPrefix(String hbsId) {

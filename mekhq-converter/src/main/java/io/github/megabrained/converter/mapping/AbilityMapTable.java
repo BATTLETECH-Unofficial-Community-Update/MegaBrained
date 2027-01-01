@@ -65,6 +65,8 @@ public record AbilityMapTable(
      * @param optionGroup {@code PilotOptions} group key, or {@code null} (defaults to {@code lvl3Advantages})
      * @param choiceValue optional value for choice-type SPAs (e.g. {@code range_master}), or {@code null}
      * @param rationale   explanation logged in the translation report
+     * @param passive     optional flag indicating whether a {@code "skip"} rule represents a stat-scaling or universal
+     *                    passive trait that should be summarized once in the report (defaults to {@code true})
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AbilityRule(
@@ -73,6 +75,11 @@ public record AbilityMapTable(
           @Nullable String spaKey,
           @Nullable String optionGroup,
           @Nullable String choiceValue,
-          @Nullable String rationale) {
+          @Nullable String rationale,
+          @Nullable Boolean passive) {
+
+        public boolean isPassiveSkip() {
+            return (passive == null) || passive;
+        }
     }
 }
