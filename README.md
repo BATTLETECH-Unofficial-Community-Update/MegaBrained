@@ -36,35 +36,34 @@ Exports are written to `<ModFolder>/exports/<company-slug>-day-<n>/` containing:
 
 ### 2. Convert to MekHQ (`mekhq-converter/`)
 
-Requires **Java 21+** (for building) and a local **MekHQ `0.51.01.17+`** installation:
+Requires **Java 21+** (same as MekHQ `0.51.01+`) and a local **MekHQ `0.51.01.17+`** installation:
 
 ```bash
 cd mekhq-converter
-./gradlew check spotlessCheck packageApp -PmekhqDir=/path/to/MekHQ-0.51.01.17
+./gradlew check spotlessCheck packagePortable -PmekhqDir=/path/to/MekHQ-0.51.01.17
 ```
 
-This builds a self-contained native desktop executable (with bundled Java 21 runtime and FlatLaf Dark UI — no `.bat`/`.sh` script and no separate Java install required at runtime):
-- **Windows:** `mekhq-converter/build/dist/MegaBrainedConverter/MegaBrainedConverter.exe`
-- **macOS:** `mekhq-converter/build/dist/MegaBrainedConverter.app`
-- **Linux:** `mekhq-converter/build/dist/MegaBrainedConverter/bin/MegaBrainedConverter`
+This builds single-file portable executables (zero `.cfg`, zero `app/`/`lib/` sibling folders, zero `.bat` scripts — drop directly into your MekHQ folder or anywhere else and double-click):
+- **Windows (single-file Launch4j `.exe`, matching `MekHQ.exe`):** `mekhq-converter/build/portable/MegaBrainedConverter.exe`
+- **Cross-platform (macOS / Linux / Windows single-file JAR):** `mekhq-converter/build/portable/MegaBrainedConverter.jar` (`java -jar MegaBrainedConverter.jar`)
+- *(Optional self-contained bundle with embedded JRE 21 for macOS `.app` / Linux / Windows via JDK 21 `jpackage`: `./gradlew packageApp packageAppZip`.)*
 
-Double-click `MegaBrainedConverter.exe` from any folder, pick your `hbs-export.json` and MekHQ install directory, and click **Convert Campaign**. (Run `./gradlew packageAppZip` to bundle the app image into a distributable `.zip`.)
+Double-click `MegaBrainedConverter.exe` (when placed inside your MekHQ folder, it auto-detects that MekHQ installation automatically), pick your `hbs-export.json`, and click **Convert Campaign**.
 
-Or run the **Headless CLI** directly for automation (relying on `MekHQ.jar`'s manifest `Class-Path:`):
+Or run the **Headless CLI** directly for automation:
 
 ```bash
 java -Xmx2g \
     --add-opens java.base/java.util=ALL-UNNAMED \
     --add-opens java.base/java.util.concurrent=ALL-UNNAMED \
     -Djava.awt.headless=true \
-    -cp "build/libs/hbs2mekhq.jar:/path/to/MekHQ-0.51.01.17/MekHQ.jar" \
-    io.github.megabrained.converter.HbsToMekHqCli \
+    -jar build/portable/MegaBrainedConverter.jar \
     --input /path/to/hbs-export.json \
     --mekhq /path/to/MekHQ-0.51.01.17 \
     --out /path/to/output-dir
 ```
 
-*(On Windows, use `;` instead of `:` in `-cp`, or pass CLI flags directly to `MegaBrainedConverter.exe`.)*
+*(On Windows, you can also pass CLI flags directly to `MegaBrainedConverter.exe`.)*
 
 The output directory contains:
 - `<company-slug>.cpnx.gz` — Ready to open in MekHQ `0.51.01.17+`

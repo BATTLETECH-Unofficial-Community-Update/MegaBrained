@@ -16,22 +16,22 @@ Converts an HBS BattleTech `hbs-export/v1` campaign snapshot (`hbs-export.json` 
 - **Java 21** (Eclipse Temurin / Adoptium JDK 21)
 - A local **MekHQ `0.51.01.x`** installation (`MekHQ.jar`, `MegaMek.jar`, `MegaMekLab.jar`, `lib/`, `data/`)
 
-## Building & Packaging the Native Desktop App
+## Building & Packaging Single-File Executables
 
 ```powershell
-# Run Checkstyle, Spotless, JUnit 6 tests, and package the self-contained native executable
-.\gradlew.bat check spotlessCheck packageApp packageAppZip -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
+# Run Checkstyle, Spotless, JUnit 6 tests, and build the single-file EXE + cross-platform JAR
+.\gradlew.bat check spotlessCheck packagePortable -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
 ```
 
-`packageApp` uses JDK 21's `jlink` + `jpackage` to produce a standalone native GUI executable (no `.bat`/`.sh` script, no console window, bundled Java 21 runtime + FlatLaf Dark, runs from any directory before MekHQ is selected):
-- **Windows:** `build\dist\MegaBrainedConverter\MegaBrainedConverter.exe`
-- **macOS:** `build\dist\MegaBrainedConverter.app`
-- **Linux:** `build/dist/MegaBrainedConverter/bin/MegaBrainedConverter`
-- **Distributable archive (`packageAppZip`):** `build/distributions/MegaBrainedConverter-<os>-<version>.zip`
+`packagePortable` builds single-file launchers with **zero sibling files** (no `.cfg`, no `app/` folder, no `.bat`):
+- **Windows:** `build\portable\MegaBrainedConverter.exe` (~1.3 MB Launch4j wrapper matching `MekHQ.exe`; drop directly into your MekHQ folder or anywhere else and double-click)
+- **macOS / Linux / Windows:** `build\portable\MegaBrainedConverter.jar` (~1.2 MB self-contained runnable JAR including FlatLaf Dark; run via `java -jar MegaBrainedConverter.jar`)
+
+*(Optional: run `.\gradlew.bat packageApp packageAppZip` to build a full `jpackage` directory bundle / macOS `.app` with an embedded Java 21 runtime.)*
 
 ## Running the Desktop GUI
 
-Double-click **`MegaBrainedConverter.exe`** (Windows), **`MegaBrainedConverter.app`** (macOS), or **`MegaBrainedConverter`** (Linux). Select your `hbs-export.json` and your local MekHQ install folder inside the GUI (auto-detected if `MEKHQ_HOME` is set or previously saved), then click **Convert Campaign**.
+Copy **`MegaBrainedConverter.exe`** anywhere — including directly into your MekHQ installation folder (where it auto-detects MekHQ automatically) — and double-click it. On macOS or Linux, run `java -jar MegaBrainedConverter.jar`.
 
 For development builds, you can also run directly via Gradle:
 ```powershell

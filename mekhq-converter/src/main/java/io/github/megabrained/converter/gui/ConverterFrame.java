@@ -278,7 +278,11 @@ public final class ConverterFrame extends JFrame {
         String inputText = (initialArgs.initialInput() != null)
               ? initialArgs.initialInput().toString() : nonNull(saved.inputPath());
         Path detectedMekhq = ConverterFormValidator.detectDefaultMekHqDir(
-              initialArgs.initialMekhq(), saved.mekhqPath(), System.getenv("MEKHQ_HOME"), Path.of(""));
+              initialArgs.initialMekhq(),
+              saved.mekhqPath(),
+              System.getenv("MEKHQ_HOME"),
+              Path.of(""),
+              ConverterProcessLauncher.locateConverterDir());
         String mekhqText = (detectedMekhq != null) ? detectedMekhq.toString() : "";
         String outputText = (initialArgs.initialOutput() != null)
               ? initialArgs.initialOutput().toString() : nonNull(saved.outputPath());

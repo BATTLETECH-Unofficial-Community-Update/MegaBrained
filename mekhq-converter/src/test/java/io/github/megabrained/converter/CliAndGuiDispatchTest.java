@@ -210,6 +210,17 @@ class CliAndGuiDispatchTest {
         Path detected = ConverterFormValidator.detectDefaultMekHqDir(
               null, tempDir.resolve("missing").toString(), validDir.toString(), tempDir);
         assertEquals(validDir.toAbsolutePath().normalize(), detected);
+
+        // Dropping MegaBrainedConverter.exe directly into a MekHQ folder should auto-detect that folder first
+        Path droppedDir = tempDir.resolve("MekHQ-Dropped");
+        Files.createDirectories(droppedDir.resolve("data"));
+        Files.writeString(droppedDir.resolve("MekHQ.jar"), "jar");
+        Files.writeString(droppedDir.resolve("MegaMek.jar"), "jar");
+        Files.writeString(droppedDir.resolve("MegaMekLab.jar"), "jar");
+
+        Path detectedFromExeDir = ConverterFormValidator.detectDefaultMekHqDir(
+              null, validDir.toString(), validDir.toString(), tempDir, droppedDir);
+        assertEquals(droppedDir.toAbsolutePath().normalize(), detectedFromExeDir);
     }
 
     @Test

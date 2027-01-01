@@ -237,6 +237,20 @@ public final class ConverterProcessLauncher {
         return String.join(File.pathSeparator, entries);
     }
 
+    /**
+     * Returns the directory containing the running converter JAR or wrapped executable, or {@code null} if unknown.
+     *
+     * @return parent directory of the converter code source, or {@code null}
+     */
+    public static @Nullable Path locateConverterDir() {
+        Path codeSource = locateConverterCodeSource();
+        if (codeSource == null) {
+            return null;
+        }
+        Path normalized = codeSource.toAbsolutePath().normalize();
+        return Files.isDirectory(normalized) ? normalized : normalized.getParent();
+    }
+
     private static @Nullable Path locateConverterCodeSource() {
         ProtectionDomain domain = HbsToMekHqCli.class.getProtectionDomain();
         if (domain == null) {

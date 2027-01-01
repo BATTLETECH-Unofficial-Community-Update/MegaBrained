@@ -121,9 +121,11 @@ public final class HbsToMekHqCli {
             return 2;
         }
 
-        // MekHQ's static XML/YAML loaders read relative data/ paths from the process working directory.
-        // Re-exec seamlessly in mekhqDir when invoked from any other folder.
-        if (!parsed.noReexec() && !ConverterProcessLauncher.isRunningInMekHqDir(options.mekhqDir())) {
+        // MekHQ's static XML/YAML loaders read relative data/ paths from the process working directory, and
+        // standalone GUI/EXE launches intentionally omit MekHQ.jar from the initial classpath. Re-exec seamlessly
+        // inside mekhqDir with the MekHQ classpath whenever either condition is missing.
+        if (!parsed.noReexec()
+              && (!ConverterProcessLauncher.isRunningInMekHqDir(options.mekhqDir()) || !isMekHqOnClasspath())) {
             return runInMekHqWorkingDir(options);
         }
 
@@ -140,6 +142,15 @@ public final class HbsToMekHqCli {
             System.err.println("Conversion failed: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
             System.out.println("RESULT=FAILED");
             return 1;
+        }
+    }
+
+    private static boolean isMekHqOnClasspath() {
+        try {
+            Class.forName("mekhq.campaign.Campaign", false, HbsToMekHqCli.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException ex) {
+            return false;
         }
     }
 

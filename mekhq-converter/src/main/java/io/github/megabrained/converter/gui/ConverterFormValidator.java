@@ -180,7 +180,7 @@ public final class ConverterFormValidator {
 
     /**
      * Auto-detects a valid MekHQ installation directory from explicit CLI prefill, saved preference, {@code MEKHQ_HOME}
-     * environment variable, or the current working directory.
+     * environment variable, the converter executable's own directory, or the current working directory.
      *
      * @param explicitPrefill optional CLI prefill path
      * @param savedPref       optional persisted preference string
@@ -194,9 +194,33 @@ public final class ConverterFormValidator {
           @Nullable String savedPref,
           @Nullable String envHome,
           Path workingDir) {
+        return detectDefaultMekHqDir(explicitPrefill, savedPref, envHome, workingDir, null);
+    }
+
+    /**
+     * Auto-detects a valid MekHQ installation directory, prioritizing explicit prefill, the folder containing the
+     * converter executable (when dropped into a MekHQ install), saved preference, {@code MEKHQ_HOME}, and working dir.
+     *
+     * @param explicitPrefill optional CLI prefill path
+     * @param savedPref       optional persisted preference string
+     * @param envHome         optional {@code MEKHQ_HOME} env value
+     * @param workingDir      current working directory
+     * @param converterDir    directory containing the running converter executable/JAR, or {@code null}
+     *
+     * @return first valid MekHQ path detected, or {@code null} if none is valid
+     */
+    public static @Nullable Path detectDefaultMekHqDir(
+          @Nullable Path explicitPrefill,
+          @Nullable String savedPref,
+          @Nullable String envHome,
+          @Nullable Path workingDir,
+          @Nullable Path converterDir) {
         List<Path> candidates = new ArrayList<>();
         if (explicitPrefill != null) {
             candidates.add(explicitPrefill);
+        }
+        if (converterDir != null) {
+            candidates.add(converterDir);
         }
         Path saved = parseUserPath(savedPref);
         if (saved != null) {

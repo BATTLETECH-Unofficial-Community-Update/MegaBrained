@@ -3,6 +3,7 @@ plugins {
     id 'application'
     id 'checkstyle'
     id 'com.diffplug.spotless' version '8.10.1'
+    id 'edu.sc.seis.launch4j' version '4.0.0'
 }
 
 group = 'io.github.megabrained'
@@ -113,6 +114,71 @@ jar {
                 'Add-Opens': 'java.base/java.util java.base/java.util.concurrent'
         )
     }
+}
+
+// Single self-contained executable JAR (converter classes + mapping tables + icons + FlatLaf).
+// Runs standalone on Windows, macOS, and Linux via `java -jar MegaBrainedConverter.jar`, and is
+// wrapped inside the single-file MegaBrainedConverter.exe by Launch4j (no sibling .cfg/app/lib needed).
+tasks.register('standaloneJar', Jar) {
+    description = 'Builds a single self-contained MegaBrainedConverter.jar (includes FlatLaf; zero sibling files needed).'
+    group = 'distribution'
+    dependsOn tasks.named('classes')
+    archiveFileName = 'MegaBrainedConverter.jar'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(sourceSets.main.output)
+    from({
+        configurations.guiRuntime.collect { it.isDirectory() ? it : zipTree(it) }
+    }) {
+        exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/MANIFEST.MF'
+    }
+    manifest {
+        attributes(
+                'Main-Class': application.mainClass.get(),
+                'Implementation-Title': 'MegaBrained HBS BattleTech to MekHQ Converter',
+                'Implementation-Version': project.version,
+                'License': 'GPL-3.0-or-later',
+                'Attribution': 'Integrates with MegaMek and MekHQ (https://megamek.org) by The MegaMek Team',
+                'Add-Opens': 'java.base/java.util java.base/java.util.concurrent'
+        )
+    }
+}
+
+launch4j {
+    description = 'Creates a single self-contained MegaBrainedConverter.exe (wraps standaloneJar; drop anywhere with zero sibling files).'
+    headerType = 'gui'
+    stayAlive = true
+    mainClassName = application.mainClass.get()
+    jarTask = tasks.named('standaloneJar').get()
+    dontWrapJar = false
+    copyConfigurable = []
+    outfile = 'MegaBrainedConverter.exe'
+    icon = "${projectDir}/src/main/resources/icons/megabrained.ico"
+    windowTitle = 'MegaBrained Converter'
+    productName = 'MegaBrained Converter'
+    fileDescription = 'HBS BattleTech to MekHQ Campaign Converter'
+    internalName = 'MegaBrainedConverter'
+    companyName = 'MegaBrained Contributors'
+    copyright = 'Copyright (C) 2026-2027 MegaBrained Contributors (GPLv3)'
+    supportUrl = 'https://github.com/BATTLETECH-Unofficial-Community-Update/MegaBrained'
+    downloadUrl = 'https://github.com/MegaMek/megamek/wiki/Updating-to-Adoptium-(Eclipse-Temurin-Open-Source-Java)'
+    jreMinVersion = '21'
+    jvmOptions = [
+            '-Xmx1g',
+            '-XX:-UseBASE64Intrinsics'
+    ]
+    messagesJreVersionError = 'MegaBrained Converter requires Java 21 or newer (same as MekHQ 0.51.01+).'
+    messagesJreNotFoundError = 'Java 21 was not found. Install Adoptium Temurin 21 (required by MekHQ) and try again.'
+}
+
+tasks.register('packagePortable', Copy) {
+    description = 'Copies the single-file MegaBrainedConverter.exe and cross-platform MegaBrainedConverter.jar into build/portable/.'
+    group = 'distribution'
+    dependsOn tasks.named('createExe'), tasks.named('standaloneJar')
+    from(layout.buildDirectory.dir('launch4j')) {
+        include 'MegaBrainedConverter.exe'
+    }
+    from(tasks.named('standaloneJar'))
+    into layout.buildDirectory.dir('portable')
 }
 
 def javaLauncherProvider = javaToolchains.launcherFor {
