@@ -48,13 +48,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import io.github.megabrained.converter.HbsToMekHqCli;
 import jakarta.annotation.Nullable;
-import megamek.logging.MMLogger;
 
 /**
  * Builds child JVM commands for running {@link HbsToMekHqCli} with working directory set to the target MekHQ
@@ -62,7 +63,7 @@ import megamek.logging.MMLogger;
  * current working directory.
  */
 public final class ConverterProcessLauncher {
-    private static final MMLogger LOGGER = MMLogger.create(ConverterProcessLauncher.class);
+    private static final Logger LOGGER = Logger.getLogger(ConverterProcessLauncher.class.getName());
     private static final Pattern VERSIONED_JAR = Pattern.compile("^(.+?)-\\d[\\w.-]*\\.jar$");
 
     private ConverterProcessLauncher() {
@@ -84,7 +85,7 @@ public final class ConverterProcessLauncher {
         try {
             return Files.isSameFile(cwd, target);
         } catch (IOException ex) {
-            LOGGER.debug("Unable to compare working directory {} with {}: {}", cwd, target, ex.getMessage());
+            LOGGER.log(Level.FINE, "Unable to compare working directory " + cwd + " with " + target, ex);
             return cwd.equals(target);
         }
     }
@@ -252,21 +253,36 @@ public final class ConverterProcessLauncher {
         try {
             return Path.of(location.toURI());
         } catch (URISyntaxException ex) {
-            LOGGER.warn("Unable to resolve converter code source URI {}: {}", location, ex.getMessage());
+            LOGGER.log(Level.WARNING, "Unable to resolve converter code source URI " + location, ex);
             return null;
         }
     }
 
     private static String resolveJavaExecutable() {
-        Path javaHome = Path.of(System.getProperty("java.home"));
-        Path windowsJava = javaHome.resolve("bin").resolve("java.exe");
+        String bundled = findJavaInHome(System.getProperty("java.home"));
+        if (bundled != null) {
+            return bundled;
+        }
+        String envHome = findJavaInHome(System.getenv("JAVA_HOME"));
+        if (envHome != null) {
+            return envHome;
+        }
+        return "java";
+    }
+
+    private static @Nullable String findJavaInHome(@Nullable String home) {
+        if ((home == null) || home.isBlank()) {
+            return null;
+        }
+        Path homePath = Path.of(home.trim());
+        Path windowsJava = homePath.resolve("bin").resolve("java.exe");
         if (Files.isRegularFile(windowsJava)) {
             return windowsJava.toString();
         }
-        Path unixJava = javaHome.resolve("bin").resolve("java");
+        Path unixJava = homePath.resolve("bin").resolve("java");
         if (Files.isRegularFile(unixJava)) {
             return unixJava.toString();
         }
-        return "java";
+        return null;
     }
 }

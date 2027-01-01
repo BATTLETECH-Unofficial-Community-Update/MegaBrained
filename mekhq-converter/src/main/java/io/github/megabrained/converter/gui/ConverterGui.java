@@ -34,18 +34,19 @@
  */
 package io.github.megabrained.converter.gui;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 
 import io.github.megabrained.converter.CliArgs;
-import megamek.logging.MMLogger;
 
 /**
  * Installs FlatLaf (falling back gracefully to the system Look &amp; Feel) and opens {@link ConverterFrame} on the
  * Swing Event Dispatch Thread.
  */
 public final class ConverterGui {
-    private static final MMLogger LOGGER = MMLogger.create(ConverterGui.class);
+    private static final Logger LOGGER = Logger.getLogger(ConverterGui.class.getName());
 
     private ConverterGui() {
     }
@@ -72,12 +73,12 @@ public final class ConverterGui {
             flatDark.getMethod("setup").invoke(null);
             return;
         } catch (ReflectiveOperationException ex) {
-            LOGGER.info("FlatLaf unavailable on classpath ({}); using system Look & Feel", ex.getMessage());
+            LOGGER.log(Level.INFO, "FlatLaf unavailable on classpath ({0}); using system Look & Feel", ex.getMessage());
         }
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
         } catch (Exception ex) {
-            LOGGER.warn("Unable to set system Look & Feel; keeping Swing default", ex);
+            LOGGER.log(Level.WARNING, "Unable to set system Look & Feel; keeping Swing default", ex);
         }
     }
 }

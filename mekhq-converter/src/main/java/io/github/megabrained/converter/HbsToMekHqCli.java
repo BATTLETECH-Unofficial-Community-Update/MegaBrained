@@ -39,6 +39,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import io.github.megabrained.converter.campaign.CampaignBuilder;
 import io.github.megabrained.converter.campaign.ConversionOptions;
@@ -46,7 +48,6 @@ import io.github.megabrained.converter.campaign.ConversionResult;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
 import io.github.megabrained.converter.gui.ConverterGui;
 import io.github.megabrained.converter.report.TranslationReport;
-import megamek.logging.MMLogger;
 
 /**
  * Main entry point for MegaBrained's HBS BattleTech to MekHQ converter ({@code hbs2mekhq}).
@@ -56,7 +57,7 @@ import megamek.logging.MMLogger;
  * ending in {@code RESULT=OK} or {@code RESULT=FAILED}.</p>
  */
 public final class HbsToMekHqCli {
-    private static final MMLogger LOGGER = MMLogger.create(HbsToMekHqCli.class);
+    private static final Logger LOGGER = Logger.getLogger(HbsToMekHqCli.class.getName());
 
     private HbsToMekHqCli() {
     }
@@ -135,7 +136,7 @@ public final class HbsToMekHqCli {
             printSummary(result);
             return result.verifiedOk() ? 0 : 1;
         } catch (Exception ex) {
-            LOGGER.error("Campaign conversion failed", ex);
+            LOGGER.log(Level.SEVERE, "Campaign conversion failed", ex);
             System.err.println("Conversion failed: " + ex.getClass().getSimpleName() + ": " + ex.getMessage());
             System.out.println("RESULT=FAILED");
             return 1;
@@ -155,7 +156,7 @@ public final class HbsToMekHqCli {
             }
             return process.waitFor();
         } catch (IOException ex) {
-            LOGGER.error("Failed to launch MekHQ conversion subprocess", ex);
+            LOGGER.log(Level.SEVERE, "Failed to launch MekHQ conversion subprocess", ex);
             System.err.println("Failed to launch converter subprocess: " + ex.getMessage());
             System.out.println("RESULT=FAILED");
             return 1;

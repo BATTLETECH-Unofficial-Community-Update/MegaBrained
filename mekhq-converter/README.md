@@ -16,28 +16,26 @@ Converts an HBS BattleTech `hbs-export/v1` campaign snapshot (`hbs-export.json` 
 - **Java 21** (Eclipse Temurin / Adoptium JDK 21)
 - A local **MekHQ `0.51.01.x`** installation (`MekHQ.jar`, `MegaMek.jar`, `MegaMekLab.jar`, `lib/`, `data/`)
 
-## Building & Testing
+## Building & Packaging the Native Desktop App
 
 ```powershell
-# Point Gradle at your local MekHQ install via -PmekhqDir or MEKHQ_HOME
-.\gradlew.bat check spotlessCheck jar -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
+# Run Checkstyle, Spotless, JUnit 6 tests, and package the self-contained native executable
+.\gradlew.bat check spotlessCheck packageApp packageAppZip -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
 ```
+
+`packageApp` uses JDK 21's `jlink` + `jpackage` to produce a standalone native GUI executable (no `.bat`/`.sh` script, no console window, bundled Java 21 runtime + FlatLaf Dark, runs from any directory before MekHQ is selected):
+- **Windows:** `build\dist\MegaBrainedConverter\MegaBrainedConverter.exe`
+- **macOS:** `build\dist\MegaBrainedConverter.app`
+- **Linux:** `build/dist/MegaBrainedConverter/bin/MegaBrainedConverter`
+- **Distributable archive (`packageAppZip`):** `build/distributions/MegaBrainedConverter-<os>-<version>.zip`
 
 ## Running the Desktop GUI
 
+Double-click **`MegaBrainedConverter.exe`** (Windows), **`MegaBrainedConverter.app`** (macOS), or **`MegaBrainedConverter`** (Linux). Select your `hbs-export.json` and your local MekHQ install folder inside the GUI (auto-detected if `MEKHQ_HOME` is set or previously saved), then click **Convert Campaign**.
+
+For development builds, you can also run directly via Gradle:
 ```powershell
-# Option 1: Gradle run (no args opens the GUI)
 .\gradlew.bat run -PmekhqDir=F:/Games/MegaMekCampaign/MekHQ-0.51.01.17
-
-# Option 2: Double-click or invoke the launcher script (set MEKHQ_HOME first or pick folder in GUI)
-$env:MEKHQ_HOME = "F:\Games\MegaMekCampaign\MekHQ-0.51.01.17"
-.\scripts\megabrained-converter.bat
-```
-
-On Linux / macOS:
-```bash
-export MEKHQ_HOME=/path/to/MekHQ-0.51.01.17
-./scripts/megabrained-converter.sh
 ```
 
 ## Running the Headless CLI

@@ -179,10 +179,11 @@ public record CliArgs(
 
                Usage:
                  Launch desktop GUI (default when invoked with no arguments or --gui):
-                   java -cp "<hbs2mekhq.jar;MekHQ jars>" io.github.megabrained.converter.HbsToMekHqCli [--gui]
+                   MegaBrainedConverter.exe [--gui]
+                   (or via Gradle: ./gradlew run -PmekhqDir=<mekhq-install-dir>)
 
                  Run headless CLI conversion:
-                   java -cp "<hbs2mekhq.jar;MekHQ jars>" io.github.megabrained.converter.HbsToMekHqCli \\
+                   java -cp "<hbs2mekhq.jar;MekHQ.jar>" io.github.megabrained.converter.HbsToMekHqCli \\
                      --input <hbs-export.json> \\
                      --mekhq <mekhq-install-dir> \\
                      --out <output-dir> \\

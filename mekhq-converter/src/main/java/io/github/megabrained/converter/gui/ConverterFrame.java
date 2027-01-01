@@ -42,6 +42,7 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.Image;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -49,10 +50,14 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.imageio.ImageIO;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -76,13 +81,12 @@ import io.github.megabrained.converter.CliArgs;
 import io.github.megabrained.converter.campaign.ConversionOptions;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
 import jakarta.annotation.Nullable;
-import megamek.logging.MMLogger;
 
 /**
  * Desktop Swing window for configuring, running, and reviewing HBS BattleTech to MekHQ campaign conversions.
  */
 public final class ConverterFrame extends JFrame {
-    private static final MMLogger LOGGER = MMLogger.create(ConverterFrame.class);
+    private static final Logger LOGGER = Logger.getLogger(ConverterFrame.class.getName());
 
     private static final Color COLOR_OK = new Color(0x4CAF50);
     private static final Color COLOR_WARN = new Color(0xF0AD4E);
@@ -131,6 +135,7 @@ public final class ConverterFrame extends JFrame {
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(860, 680));
         setPreferredSize(new Dimension(960, 760));
+        applyWindowIcon();
 
         buildLayout();
         populateInitialState(initialArgs);
@@ -438,11 +443,26 @@ public final class ConverterFrame extends JFrame {
         try {
             Desktop.getDesktop().open(target.toFile());
         } catch (IOException ex) {
-            LOGGER.warn("Unable to open path in desktop shell: {}", target, ex);
+            LOGGER.log(Level.WARNING, "Unable to open path in desktop shell: " + target, ex);
             JOptionPane.showMessageDialog(this,
                   "Could not open: " + target + "\n" + ex.getMessage(),
                   "Open Failed",
                   JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void applyWindowIcon() {
+        URL iconUrl = ConverterFrame.class.getResource("/icons/megabrained.png");
+        if (iconUrl == null) {
+            return;
+        }
+        try {
+            Image icon = ImageIO.read(iconUrl);
+            if (icon != null) {
+                setIconImage(icon);
+            }
+        } catch (IOException ex) {
+            LOGGER.log(Level.FINE, "Unable to load application icon", ex);
         }
     }
 
@@ -493,10 +513,10 @@ public final class ConverterFrame extends JFrame {
                 }
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();
-                LOGGER.warn("Background conversion worker was interrupted", ex);
+                LOGGER.log(Level.WARNING, "Background conversion worker was interrupted", ex);
                 return new WorkerOutcome(1, false, null, "Conversion interrupted.");
             } catch (Exception ex) {
-                LOGGER.error("Background conversion worker failed", ex);
+                LOGGER.log(Level.SEVERE, "Background conversion worker failed", ex);
                 return new WorkerOutcome(1, false, null, ex.getClass().getSimpleName() + ": " + ex.getMessage());
             }
         }
@@ -550,7 +570,7 @@ public final class ConverterFrame extends JFrame {
                     bannerLabel.setForeground(COLOR_ERROR);
                 }
             } catch (Exception ex) {
-                LOGGER.error("Failed to retrieve conversion worker outcome", ex);
+                LOGGER.log(Level.SEVERE, "Failed to retrieve conversion worker outcome", ex);
                 bannerLabel.setText("Conversion failed: " + ex.getMessage());
                 bannerLabel.setForeground(COLOR_ERROR);
             }

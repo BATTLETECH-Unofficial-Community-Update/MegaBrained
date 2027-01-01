@@ -36,24 +36,21 @@ Exports are written to `<ModFolder>/exports/<company-slug>-day-<n>/` containing:
 
 ### 2. Convert to MekHQ (`mekhq-converter/`)
 
-Requires **Java 21+** and a local **MekHQ `0.51.01.17+`** installation:
+Requires **Java 21+** (for building) and a local **MekHQ `0.51.01.17+`** installation:
 
 ```bash
 cd mekhq-converter
-./gradlew check spotlessCheck jar -PmekhqDir=/path/to/MekHQ-0.51.01.17
+./gradlew check spotlessCheck packageApp -PmekhqDir=/path/to/MekHQ-0.51.01.17
 ```
 
-Launch the **Desktop GUI** (double-click or run with `MEKHQ_HOME` set):
+This builds a self-contained native desktop executable (with bundled Java 21 runtime and FlatLaf Dark UI — no `.bat`/`.sh` script and no separate Java install required at runtime):
+- **Windows:** `mekhq-converter/build/dist/MegaBrainedConverter/MegaBrainedConverter.exe`
+- **macOS:** `mekhq-converter/build/dist/MegaBrainedConverter.app`
+- **Linux:** `mekhq-converter/build/dist/MegaBrainedConverter/bin/MegaBrainedConverter`
 
-```bash
-# Windows
-scripts\megabrained-converter.bat
+Double-click `MegaBrainedConverter.exe` from any folder, pick your `hbs-export.json` and MekHQ install directory, and click **Convert Campaign**. (Run `./gradlew packageAppZip` to bundle the app image into a distributable `.zip`.)
 
-# Linux / macOS
-./scripts/megabrained-converter.sh
-```
-
-Or run the **Headless CLI** directly (relying on `MekHQ.jar`'s manifest `Class-Path:`):
+Or run the **Headless CLI** directly for automation (relying on `MekHQ.jar`'s manifest `Class-Path:`):
 
 ```bash
 java -Xmx2g \
@@ -67,7 +64,7 @@ java -Xmx2g \
     --out /path/to/output-dir
 ```
 
-*(On Windows, use `;` instead of `:` in `-cp`, or pass flags to `scripts\megabrained-converter.bat`.)*
+*(On Windows, use `;` instead of `:` in `-cp`, or pass CLI flags directly to `MegaBrainedConverter.exe`.)*
 
 The output directory contains:
 - `<company-slug>.cpnx.gz` — Ready to open in MekHQ `0.51.01.17+`

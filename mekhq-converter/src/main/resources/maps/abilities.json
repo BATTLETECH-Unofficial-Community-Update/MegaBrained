@@ -169,6 +169,13 @@
       "optionGroup": "lvl3Advantages",
       "rationale": "BTA Sensor Lock variant maps to Sensor Geek."
     },
+    "AbilityDefP5a": {
+      "policy": "map",
+      "hbsName": "Sure Footing (BTA)",
+      "spaKey": "dodge_maneuver",
+      "optionGroup": "lvl3Advantages",
+      "rationale": "BTA Sure Footing variant maps approximately to Dodge."
+    },
     "AbilityDef_EmergencyVent": {
       "policy": "skip",
       "hbsName": "Emergency Vent (BTA)",
@@ -193,6 +200,7 @@
     "TraitDefJamReduce",
     "TraitDefGunneryStabBonus",
     "TraitDefSprintIncrease",
+    "TraitDefFlankIncrease",
     "TraitDefIAm",
     "AbilityDefCAC_",
     "AbilityDefCU_"

@@ -66,8 +66,15 @@ def buildMekhqClasspath = { File home, File libDir ->
 
 def mekhqRuntimeFiles = buildMekhqClasspath(mekhqHome, mekhqLibDir)
 
+configurations {
+    // Standalone dependencies shipped alongside hbs2mekhq.jar inside the native GUI app image
+    // (no MekHQ/MegaMek jars required to launch the GUI; MekHQ is loaded from the user's chosen folder).
+    guiRuntime
+}
+
 dependencies {
     implementation mekhqRuntimeFiles
+    guiRuntime 'com.formdev:flatlaf:3.7.1'
 
     testImplementation 'org.junit.jupiter:junit-jupiter:6.0.3'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.0.3'
@@ -106,6 +113,139 @@ jar {
                 'Add-Opens': 'java.base/java.util java.base/java.util.concurrent'
         )
     }
+}
+
+def javaLauncherProvider = javaToolchains.launcherFor {
+    languageVersion = JavaLanguageVersion.of(21)
+}
+
+def osNameLower = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def isWindows = osNameLower.contains('win')
+def isMac = osNameLower.contains('mac')
+def osSlug = isWindows ? 'windows' : (isMac ? 'macos' : 'linux')
+
+def jpackageInputDir = layout.buildDirectory.dir('jpackage-input')
+def jlinkRuntimeDir = layout.buildDirectory.dir('jlink-runtime')
+def distAppDir = layout.buildDirectory.dir('dist')
+
+tasks.register('stageAppInput', Sync) {
+    description = 'Stages hbs2mekhq.jar and standalone GUI runtime jars (FlatLaf) for native app packaging.'
+    group = 'distribution'
+    dependsOn tasks.named('jar')
+    from(tasks.named('jar'))
+    from(configurations.guiRuntime)
+    into jpackageInputDir
+}
+
+tasks.register('createRuntime', Exec) {
+    description = 'Builds a self-contained Java 21 runtime image (keeping bin/java for the MekHQ conversion child JVM).'
+    group = 'distribution'
+    outputs.dir(jlinkRuntimeDir)
+    doFirst {
+        def outDir = jlinkRuntimeDir.get().asFile
+        if (outDir.exists()) {
+            outDir.deleteDir()
+        }
+        def jdkHome = javaLauncherProvider.get().metadata.installationPath.asFile
+        def jlinkExe = new File(jdkHome, isWindows ? 'bin/jlink.exe' : 'bin/jlink')
+        if (!jlinkExe.isFile()) {
+            throw new GradleException("JDK 21 jlink tool not found at ${jlinkExe}")
+        }
+        // Keep native launcher commands (no --strip-native-commands) so ConverterProcessLauncher
+        // can invoke runtime/bin/java(.exe) for the MekHQ conversion child process with zero external JRE needed.
+        def modules = [
+                'java.base',
+                'java.compiler',
+                'java.datatransfer',
+                'java.desktop',
+                'java.instrument',
+                'java.logging',
+                'java.management',
+                'java.naming',
+                'java.net.http',
+                'java.prefs',
+                'java.rmi',
+                'java.scripting',
+                'java.security.jgss',
+                'java.security.sasl',
+                'java.sql',
+                'java.xml',
+                'jdk.charsets',
+                'jdk.crypto.ec',
+                'jdk.localedata',
+                'jdk.unsupported',
+                'jdk.zipfs'
+        ].join(',')
+        commandLine(
+                jlinkExe.absolutePath,
+                '--add-modules', modules,
+                '--strip-debug',
+                '--no-header-files',
+                '--no-man-pages',
+                '--compress=zip-6',
+                '--output', outDir.absolutePath
+        )
+    }
+}
+
+tasks.register('packageApp', Exec) {
+    description = 'Packages MegaBrainedConverter as a native desktop executable (.exe on Windows, .app on macOS, ELF on Linux).'
+    group = 'distribution'
+    dependsOn tasks.named('stageAppInput'), tasks.named('createRuntime')
+    inputs.dir(jpackageInputDir)
+    inputs.dir(jlinkRuntimeDir)
+    outputs.dir(distAppDir)
+    doFirst {
+        def outDir = distAppDir.get().asFile
+        def appSub = new File(outDir, isMac ? 'MegaBrainedConverter.app' : 'MegaBrainedConverter')
+        if (appSub.exists()) {
+            appSub.deleteDir()
+        }
+        outDir.mkdirs()
+
+        def jdkHome = javaLauncherProvider.get().metadata.installationPath.asFile
+        def jpackageExe = new File(jdkHome, isWindows ? 'bin/jpackage.exe' : 'bin/jpackage')
+        if (!jpackageExe.isFile()) {
+            throw new GradleException("JDK 21 jpackage tool not found at ${jpackageExe}")
+        }
+
+        def cmd = [
+                jpackageExe.absolutePath,
+                '--type', 'app-image',
+                '--name', 'MegaBrainedConverter',
+                '--app-version', project.version.toString(),
+                '--vendor', 'MegaBrained Contributors',
+                '--description', 'Convert HBS BattleTech campaigns to MekHQ',
+                '--input', jpackageInputDir.get().asFile.absolutePath,
+                '--main-jar', 'hbs2mekhq.jar',
+                '--main-class', application.mainClass.get(),
+                '--runtime-image', jlinkRuntimeDir.get().asFile.absolutePath,
+                '--dest', outDir.absolutePath,
+                '--java-options', '-Xmx1g',
+                '--java-options', '-XX:-UseBASE64Intrinsics'
+        ]
+        if (isWindows) {
+            def ico = file('src/main/resources/icons/megabrained.ico')
+            if (ico.isFile()) {
+                cmd.addAll(['--icon', ico.absolutePath])
+            }
+        } else if (!isMac) {
+            def png = file('src/main/resources/icons/megabrained.png')
+            if (png.isFile()) {
+                cmd.addAll(['--icon', png.absolutePath])
+            }
+        }
+        commandLine(cmd)
+    }
+}
+
+tasks.register('packageAppZip', Zip) {
+    description = 'Zips the native MegaBrainedConverter app image for distribution.'
+    group = 'distribution'
+    dependsOn tasks.named('packageApp')
+    archiveBaseName = "MegaBrainedConverter-${osSlug}"
+    destinationDirectory = layout.buildDirectory.dir('distributions')
+    from(distAppDir)
 }
 
 checkstyle {
