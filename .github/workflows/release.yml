@@ -102,6 +102,8 @@ jobs:
         if: needs.resolve-version.outputs.is_tag == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # This job has no checkout for gh to read the repository from
+          GH_REPO: ${{ github.repository }}
           IS_PRE: ${{ needs.resolve-version.outputs.is_prerelease }}
         run: |
           set -euo pipefail
@@ -114,9 +116,19 @@ jobs:
             else
               extra_flags+=(--latest)
             fi
+            cat > notes.md <<NOTES
+          Move a BattleTech career or campaign to MekHQ. You need two downloads:
+
+          1. **\`MegaBrained-HBS-Mod-${GITHUB_REF_NAME#v}.zip\`**: the mod that exports your campaign. Unzip it into BattleTech's \`Mods\` folder. It needs ModTek. Load your save, press Esc and choose **EXPORT TO MEKHQ**.
+          2. **The converter**: turns the export into a MekHQ campaign. It needs Java 21 and MekHQ 0.51.01.17 or later.
+             - Windows: put \`MegaBrainedConverter.exe\` in your MekHQ folder and double-click it.
+             - macOS and Linux: run \`java -jar MegaBrainedConverter.jar\`.
+
+          The [README](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/README.md) has the full steps. To support a mod's units or equipment, see the [mapping guide](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_REF_NAME}/docs/MAPPING-GUIDE.md).
+          NOTES
             gh release create "${GITHUB_REF_NAME}" release/* \
               --title "MegaBrained ${GITHUB_REF_NAME}" \
               --verify-tag \
-              --generate-notes \
+              --notes-file notes.md \
               "${extra_flags[@]}"
           fi
