@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>MegaBrained</AssemblyName>
+    <RootNamespace>MegaBrained</RootNamespace>
+    <AssemblyVersion>0.1.0.0</AssemblyVersion>
+    <FileVersion>0.1.0.0</FileVersion>
+    <Nullable>disable</Nullable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <OutputPath>../MegaBrained/bin</OutputPath>
+    <PathMap>$(MSBuildProjectDirectory)=/_/src</PathMap>
+    <HarmonyHintPath Condition="Exists('$(ModTekLib)/0Harmony.dll')">$(ModTekLib)/0Harmony.dll</HarmonyHintPath>
+    <HarmonyHintPath Condition="'$(HarmonyHintPath)' == '' And Exists('$(BattleTechManaged)/0Harmony.dll')">$(BattleTechManaged)/0Harmony.dll</HarmonyHintPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(BattleTechManaged)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(HarmonyHintPath)</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(BattleTechManaged)/Newtonsoft.Json.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine" Condition="Exists('$(BattleTechManaged)/UnityEngine.dll')">
+      <HintPath>$(BattleTechManaged)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(BattleTechManaged)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(BattleTechManaged)/UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(BattleTechManaged)/UnityEngine.UIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ImageConversionModule" Condition="Exists('$(BattleTechManaged)/UnityEngine.ImageConversionModule.dll')">
+      <HintPath>$(BattleTechManaged)/UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule" Condition="Exists('$(BattleTechManaged)/UnityEngine.InputLegacyModule.dll')">
+      <HintPath>$(BattleTechManaged)/UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule" Condition="Exists('$(BattleTechManaged)/UnityEngine.TextRenderingModule.dll')">
+      <HintPath>$(BattleTechManaged)/UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Unity.TextMeshPro" Condition="Exists('$(BattleTechManaged)/Unity.TextMeshPro.dll')">
+      <HintPath>$(BattleTechManaged)/Unity.TextMeshPro.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="InControl" Condition="Exists('$(BattleTechManaged)/InControl.dll')">
+      <HintPath>$(BattleTechManaged)/InControl.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

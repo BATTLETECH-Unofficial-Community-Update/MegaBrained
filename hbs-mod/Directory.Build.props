@@ -1,0 +1,27 @@
+<Project>
+  <!--
+    BattleTech assembly paths. Pass -p:BattleTechManaged=<...\Managed> and -p:ModTekLib=<...\ModTek\lib>
+    (or set environment variables of the same names). Offline unit tests set RequireBattleTech=false
+    and need neither.
+  -->
+  <PropertyGroup>
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <!-- No debug symbols: avoids embedding builder paths into distributed mod DLLs. -->
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+  </ItemGroup>
+
+  <Target Name="CheckBattleTech" BeforeTargets="ResolveReferences" Condition="'$(RequireBattleTech)' != 'false'">
+    <Error Condition="'$(BattleTechManaged)' == '' Or !Exists('$(BattleTechManaged)/Assembly-CSharp.dll')"
+           Text="Assembly-CSharp.dll not found. Pass -p:BattleTechManaged=&lt;...\Managed&gt;." />
+    <Error Condition="('$(ModTekLib)' == '' Or !Exists('$(ModTekLib)/0Harmony.dll')) And !Exists('$(BattleTechManaged)/0Harmony.dll')"
+           Text="0Harmony.dll not found. Pass -p:ModTekLib=&lt;...\ModTek\lib&gt;." />
+  </Target>
+</Project>

@@ -1,0 +1,24 @@
+{
+  "Name": "MegaBrained",
+  "Enabled": true,
+  "Version": "0.1.0",
+  "Author": "InternetDadCo",
+  "Website": "https://github.com/InternetDadCo/MegaBrained",
+  "Description": "Exports the active BattleTech (HBS / Unity 7 UCU) SimGame campaign snapshot and pilot portraits to hbs-export/v1 JSON for conversion into MegaMek / MekHQ. Licensed under GPLv3.",
+  "DependsOn": [],
+  "OptionallyDependsOn": [],
+  "DLL": "bin/MegaBrained.dll",
+  "DLLEntryPoint": "MegaBrained.ModEntry.Init",
+  "Settings": {
+    "ShowOptionsMenuButton": true,
+    "MenuButtonLabel": "EXPORT TO MEKHQ",
+    "EnableHotkey": true,
+    "Hotkey": "Ctrl+Shift+E",
+    "ExportDirectory": "",
+    "IncludeGraveyard": false,
+    "ExportPortraits": true,
+    "PortraitSize": 256,
+    "PortraitTimeoutSeconds": 5.0,
+    "DebugLogging": false
+  }
+}
