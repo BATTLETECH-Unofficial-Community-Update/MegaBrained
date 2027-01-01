@@ -46,6 +46,7 @@ import java.util.UUID;
 
 import io.github.megabrained.converter.model.ShipInfo;
 import jakarta.annotation.Nullable;
+import megamek.common.loaders.EntityLoadingException;
 import megamek.common.loaders.MekFileParser;
 import megamek.common.units.Dropship;
 import megamek.common.units.Entity;
@@ -208,7 +209,7 @@ public final class ArgoDropshipBuilder {
             LOGGER.info("Generated and verified custom Argo DropShip BLK '{}' ({} crew, {} cargo tons)",
                   fileName, totalCrew, remainingCargo);
             return BuildResult.success(verified, blkPath, fileName, notes);
-        } catch (Exception ex) {
+        } catch (IOException | EntityLoadingException ex) {
             LOGGER.warn("Failed to generate custom Argo BLK: {}", ex.getMessage(), ex);
             return BuildResult.failure(ex.getClass().getSimpleName() + ": " + ex.getMessage(), notes);
         } finally {
@@ -222,7 +223,7 @@ public final class ArgoDropshipBuilder {
         }
     }
 
-    private static Dropship parseBlk(Path blkPath, String content) throws Exception {
+    private static Dropship parseBlk(Path blkPath, String content) throws IOException, EntityLoadingException {
         Files.writeString(blkPath, content, StandardCharsets.UTF_8);
         Entity entity = new MekFileParser(blkPath.toFile()).getEntity();
         if (!(entity instanceof Dropship ds)) {

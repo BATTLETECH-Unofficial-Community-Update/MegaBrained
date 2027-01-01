@@ -50,15 +50,9 @@ import jakarta.annotation.Nullable;
  * @param chassisId        chassis definition ID, or {@code null}
  * @param uiName           UI display name, or {@code null}
  * @param name             chassis display name, or {@code null}
- * @param unitRole         combat role label, or {@code null}
  * @param tonnage          unit tonnage
- * @param initialTonnage   base chassis tonnage before equipment and armor
- * @param weightClass      weight class string, or {@code null}
  * @param topSpeed         top speed value
  * @param walkVelocity     walk velocity value
- * @param sprintVelocity   sprint velocity value
- * @param maxJumpjets      maximum jump jet slots
- * @param chassisHeatsinks built-in chassis heat sinks
  * @param stockDiffStatus  {@code "stock"}, {@code "modified"}, or {@code "unknown"}
  * @param tags             unit tags
  * @param locations        per-location armor, internal structure, and damage status
@@ -74,15 +68,9 @@ public record UnitInfo(
       @Nullable String chassisId,
       @Nullable String uiName,
       @Nullable String name,
-      @Nullable String unitRole,
       double tonnage,
-      double initialTonnage,
-      @Nullable String weightClass,
       double topSpeed,
       double walkVelocity,
-      double sprintVelocity,
-      int maxJumpjets,
-      int chassisHeatsinks,
       @Nullable String stockDiffStatus,
       @Nullable List<String> tags,
       @Nullable List<LocationDamage> locations,
@@ -98,11 +86,6 @@ public record UnitInfo(
      * Exact HBS JSON literal for combat vehicle unit kind.
      */
     public static final String KIND_VEHICLE = "vehicle";
-
-    /**
-     * Exact HBS JSON literal for aerospace unit kind.
-     */
-    public static final String KIND_AEROSPACE = "aerospace";
 
     public UnitInfo {
         tags = (tags == null) ? List.of() : List.copyOf(tags);
@@ -152,10 +135,8 @@ public record UnitInfo(
      * @param location                 HBS location name (e.g. {@code "CenterTorso"}, {@code "Front"})
      * @param currentArmor             remaining front armor
      * @param assignedArmor            configured maximum front armor
-     * @param maxArmor                 chassis front armor cap, or {@code null}
      * @param currentRearArmor         remaining rear armor, or {@code null}/{@code -1}
      * @param assignedRearArmor        configured maximum rear armor, or {@code null}/{@code -1}
-     * @param maxRearArmor             chassis rear armor cap, or {@code null}/{@code -1}
      * @param currentInternalStructure remaining internal structure
      * @param maxInternalStructure     maximum internal structure, or {@code null}
      * @param damageLevel              HBS damage level string (e.g. {@code "Functional"}, {@code "Destroyed"})
@@ -165,10 +146,8 @@ public record UnitInfo(
           String location,
           double currentArmor,
           double assignedArmor,
-          @Nullable Double maxArmor,
           @Nullable Double currentRearArmor,
           @Nullable Double assignedRearArmor,
-          @Nullable Double maxRearArmor,
           double currentInternalStructure,
           @Nullable Double maxInternalStructure,
           String damageLevel) {
@@ -182,13 +161,7 @@ public record UnitInfo(
      * @param uiName           display name, or {@code null}
      * @param mountedLocation  HBS mounted location name
      * @param damageLevel      HBS component damage level
-     * @param hardpointSlot    hardpoint slot index
-     * @param isFixed          {@code true} if fixed to the chassis
-     * @param tonnage          component tonnage, or {@code null}
-     * @param inventorySize    HBS slot size, or {@code null}
-     * @param category         component category, or {@code null}
      * @param weaponSubType    HBS weapon subtype, or {@code null}
-     * @param ammoCapacity     ammo box capacity, or {@code null}
      * @param ammoCategoryId   ammo category identifier, or {@code null}
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -198,13 +171,7 @@ public record UnitInfo(
           @Nullable String uiName,
           String mountedLocation,
           String damageLevel,
-          int hardpointSlot,
-          boolean isFixed,
-          @Nullable Double tonnage,
-          @Nullable Integer inventorySize,
-          @Nullable String category,
           @Nullable String weaponSubType,
-          @Nullable Integer ammoCapacity,
           @Nullable String ammoCategoryId) {
     }
 }

@@ -34,6 +34,7 @@
  */
 package io.github.megabrained.converter.gui;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
@@ -44,6 +45,7 @@ import java.util.logging.Logger;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.parsers.ParserConfigurationException;
 
 import io.github.megabrained.converter.campaign.ConversionOptions;
 import io.github.megabrained.converter.campaign.ConverterProcessLauncher;
@@ -52,6 +54,7 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
+import org.xml.sax.SAXException;
 
 /**
  * Pure, headless-testable validation and path-suggestion logic backing {@link ConverterFrame}.
@@ -200,55 +203,6 @@ public final class ConverterFormValidator {
     }
 
     /**
-     * Suggests a fallback output folder next to {@code inputFile} when no MekHQ folder is known yet.
-     *
-     * @param inputFile selected export JSON file
-     *
-     * @return suggested output folder path
-     */
-    public static Path suggestOutputDir(Path inputFile) {
-        Path suggested = suggestOutputDir(null, inputFile);
-        return (suggested != null) ? suggested : Path.of("mekhq-output").toAbsolutePath().normalize();
-    }
-
-    /**
-     * Returns {@code true} if {@code outputDir} matches the legacy auto-suggested {@code mekhq-output} folder next to
-     * {@code inputFile} from earlier builds (used to upgrade untouched saved defaults to
-     * {@code <mekhqDir>/campaigns/megabrained} without overriding custom folders).
-     *
-     * @param outputDir candidate saved output directory, or {@code null}
-     * @param inputFile saved input export JSON file, or {@code null}
-     *
-     * @return {@code true} when {@code outputDir} equals {@code <inputFile parent>/mekhq-output}
-     */
-    public static boolean isLegacyAutoOutputDir(@Nullable Path outputDir, @Nullable Path inputFile) {
-        if ((outputDir == null) || (inputFile == null)) {
-            return false;
-        }
-        Path legacy = suggestOutputDir(null, inputFile);
-        return (legacy != null) && outputDir.toAbsolutePath().normalize().equals(legacy);
-    }
-
-    /**
-     * Auto-detects a valid MekHQ installation directory from explicit CLI prefill, saved preference, {@code MEKHQ_HOME}
-     * environment variable, the converter executable's own directory, or the current working directory.
-     *
-     * @param explicitPrefill optional CLI prefill path
-     * @param savedPref       optional persisted preference string
-     * @param envHome         optional {@code MEKHQ_HOME} env value
-     * @param workingDir      current working directory
-     *
-     * @return first valid MekHQ path detected, or {@code null} if none is valid
-     */
-    public static @Nullable Path detectDefaultMekHqDir(
-          @Nullable Path explicitPrefill,
-          @Nullable String savedPref,
-          @Nullable String envHome,
-          Path workingDir) {
-        return detectDefaultMekHqDir(explicitPrefill, savedPref, envHome, workingDir, null);
-    }
-
-    /**
      * Auto-detects a valid MekHQ installation directory, prioritizing explicit prefill, the folder containing the
      * converter executable (when dropped into a MekHQ install), saved preference, {@code MEKHQ_HOME}, and working dir.
      *
@@ -342,7 +296,7 @@ public final class ConverterFormValidator {
                     return resolved.toAbsolutePath().normalize();
                 }
             }
-        } catch (Exception ex) {
+        } catch (ParserConfigurationException | SAXException | IOException | InvalidPathException ex) {
             LOGGER.log(Level.FINE, "Unable to read UserDir from " + settingsFile + ": " + ex.getMessage(), ex);
         }
         return null;
@@ -357,18 +311,7 @@ public final class ConverterFormValidator {
      * @return normalized {@link Path}, or {@code null}
      */
     public static @Nullable Path parseUserPath(@Nullable String raw) {
-        if (isBlank(raw)) {
-            return null;
-        }
-        String trimmed = stripOuterQuotes(raw.trim());
-        if (trimmed.isEmpty()) {
-            return null;
-        }
-        try {
-            return Path.of(trimmed).toAbsolutePath().normalize();
-        } catch (InvalidPathException ex) {
-            return null;
-        }
+        return parseOptionalPath(raw, "", new ArrayList<>());
     }
 
     private static @Nullable Path parseOptionalPath(@Nullable String raw, String fieldLabel, List<String> errors) {

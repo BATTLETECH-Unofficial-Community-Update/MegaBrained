@@ -34,9 +34,9 @@
  */
 package io.github.megabrained.converter.campaign;
 
-import java.io.FileInputStream;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -85,7 +85,7 @@ public final class CampaignVerifier {
         try {
             MekHQ headlessApp = createHeadlessMekHqInstance();
             Campaign reloaded;
-            try (InputStream is = new FileInputStream(campaignFile.toFile())) {
+            try (InputStream is = Files.newInputStream(campaignFile)) {
                 reloaded = CampaignFactory.newInstance(headlessApp).createCampaign(is);
             }
 

@@ -39,6 +39,7 @@ import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.PilotInfo;
 import io.github.megabrained.converter.report.TranslationReport;
 import jakarta.annotation.Nullable;
@@ -103,7 +104,7 @@ public final class AbilityMapper {
             }
 
             if ("skip".equalsIgnoreCase(rule.policy())) {
-                String rationale = nonBlank(rule.rationale(), "Skipped per maps/abilities.json.");
+                String rationale = TextHelper.nonBlank(rule.rationale(), "Skipped per maps/abilities.json.");
                 if (rule.isPassiveSkip()) {
                     report.recordSkippedPassiveTrait(hbsId, pilot.callsign(), rationale);
                 } else {
@@ -128,7 +129,7 @@ public final class AbilityMapper {
                 continue;
             }
 
-            String group = nonBlank(rule.optionGroup(), PilotOptions.LVL3_ADVANTAGES);
+            String group = TextHelper.nonBlank(rule.optionGroup(), PilotOptions.LVL3_ADVANTAGES);
             boolean applied = acquireVerifiedSpa(person, group, spaKey, rule.choiceValue());
             if (applied) {
                 appliedCount++;
@@ -137,7 +138,7 @@ public final class AbilityMapper {
                       hbsId,
                       "mapped",
                       spaKey,
-                      nonBlank(rule.rationale(), "Mapped via maps/abilities.json.")));
+                      TextHelper.nonBlank(rule.rationale(), "Mapped via maps/abilities.json.")));
             } else {
                 String msg = "SPA key '" + spaKey + "' was not found in PersonnelOptions group '" + group + "'";
                 LOGGER.warn(msg);
@@ -228,7 +229,7 @@ public final class AbilityMapper {
         if (option.getType() == IOption.BOOLEAN) {
             value = Boolean.TRUE;
         } else if ((option.getType() == IOption.CHOICE) || (option.getType() == IOption.STRING)) {
-            value = nonBlank(choiceValue, "Medium");
+            value = TextHelper.nonBlank(choiceValue, "Medium");
         } else {
             return false;
         }
@@ -244,9 +245,5 @@ public final class AbilityMapper {
             }
         }
         return null;
-    }
-
-    private static String nonBlank(@Nullable String value, String fallback) {
-        return (value == null || value.isBlank()) ? fallback : value;
     }
 }

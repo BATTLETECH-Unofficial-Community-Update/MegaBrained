@@ -68,15 +68,14 @@ import mekhq.campaign.universe.eras.Eras;
 public final class MekHqBootstrap {
     private static final MMLogger LOGGER = MMLogger.create(MekHqBootstrap.class);
 
-    private static boolean initialized = false;
     private static @Nullable Path initializedMekHqDir = null;
 
     private MekHqBootstrap() {
     }
 
     /**
-     * Initializes MegaMek and MekHQ static data registries against {@code mekhqDir}. Subsequent calls in the same JVM
-     * are no-ops once initialized.
+     * Initializes MegaMek and MekHQ static data registries against {@code mekhqDir}. Later calls for the same
+     * folder do nothing.
      *
      * <p>MekHQ loads several universe XML/YAML files relative to the process working directory ({@code data/...}), so
      * callers should run with working directory equal to {@code mekhqDir} (see
@@ -89,7 +88,7 @@ public final class MekHqBootstrap {
     public static synchronized void ensureInitialized(Path mekhqDir) throws IOException {
         Objects.requireNonNull(mekhqDir, "mekhqDir");
         Path normalized = mekhqDir.toAbsolutePath().normalize();
-        if (initialized && normalized.equals(initializedMekHqDir)) {
+        if (normalized.equals(initializedMekHqDir)) {
             return;
         }
 
@@ -124,6 +123,7 @@ public final class MekHqBootstrap {
         } catch (IOException ex) {
             throw ex;
         } catch (Exception ex) {
+            // Eras.initializeEras() declares Exception itself
             throw new IOException("Failed to bootstrap MekHQ registries from " + normalized, ex);
         }
 
@@ -131,7 +131,6 @@ public final class MekHqBootstrap {
         MekSummaryCache cache = MekSummaryCache.getInstance();
         cache.getAllMeks();
 
-        initialized = true;
         initializedMekHqDir = normalized;
         LOGGER.info("MekHQ bootstrap complete ({} planetary systems, {} factions, {} units)",
               Systems.getInstance().getSystems().size(),
@@ -171,14 +170,5 @@ public final class MekHqBootstrap {
         } else {
             System.setProperty(ClientPreferences.USER_DIR_PROPERTY, previousUserDir);
         }
-    }
-
-    /**
-     * Returns whether MekHQ registries have been initialized in this JVM.
-     *
-     * @return {@code true} if initialized
-     */
-    public static synchronized boolean isInitialized() {
-        return initialized;
     }
 }

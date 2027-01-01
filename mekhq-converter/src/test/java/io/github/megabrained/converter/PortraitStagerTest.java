@@ -68,9 +68,8 @@ class PortraitStagerTest {
         Person person = new Person("Elena", "Markham", null, "MERC");
         PilotInfo pilot = new PilotInfo(
               "pilot-cmdr-001", "cmdr", true, false, "Elena", "Markham", "Vanguard", "Female",
-              "Davion", 33, "Bio", 0, 6, 0, 6, 5, 0, 5, 6, 0, 6, 8, 0, 8,
-              0, 0, 0, 4, 0, false, 0, 0, 0, List.of(), List.of(),
-              new PilotInfo.PortraitInfo("icon", "preset", "portraits/pilot cmdr 01.png", "rendered", null));
+              "Davion", 33, "Bio", 0, 6, 5, 6, 8, 0, 0, 0, 0, List.of(), List.of(),
+              new PilotInfo.PortraitInfo("portraits/pilot cmdr 01.png", "rendered", null));
 
         TranslationReport report = new TranslationReport();
         stager.stagePortrait(person, pilot, report);

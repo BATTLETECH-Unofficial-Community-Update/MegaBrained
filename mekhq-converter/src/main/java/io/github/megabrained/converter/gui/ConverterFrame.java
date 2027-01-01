@@ -55,6 +55,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.imageio.ImageIO;
@@ -196,10 +197,10 @@ public final class ConverterFrame extends JFrame {
 
         int row = 0;
         addFileRow(form, gbc, row++, "HBS Export (hbs-export.json):", inputField,
-              "Browse...", ConverterTooltips.INPUT_EXPORT, () -> browseFile(inputField, true));
+              ConverterTooltips.INPUT_EXPORT, this::browseExportFile);
 
         addFileRow(form, gbc, row++, "MekHQ Install Folder:", mekhqField,
-              "Browse...", ConverterTooltips.MEKHQ_INSTALL, () -> browseDirectory(mekhqField));
+              ConverterTooltips.MEKHQ_INSTALL, () -> browseDirectory(mekhqField));
 
         gbc.gridx = 1;
         gbc.gridy = row++;
@@ -211,10 +212,10 @@ public final class ConverterFrame extends JFrame {
         gbc.gridwidth = 1;
 
         addFileRow(form, gbc, row++, "Output Folder:", outputField,
-              "Browse...", ConverterTooltips.OUTPUT_DIR, () -> browseDirectory(outputField));
+              ConverterTooltips.OUTPUT_DIR, () -> browseDirectory(outputField));
 
         addFileRow(form, gbc, row++, "MegaMek User Data (Optional):", userDirField,
-              "Browse...", ConverterTooltips.MEGAMEK_USER_DATA, () -> browseDirectory(userDirField));
+              ConverterTooltips.MEGAMEK_USER_DATA, () -> browseDirectory(userDirField));
 
         gbc.gridx = 1;
         gbc.gridy = row++;
@@ -226,7 +227,7 @@ public final class ConverterFrame extends JFrame {
         gbc.gridwidth = 1;
 
         addFileRow(form, gbc, row++, "Custom Mapping Tables (Optional):", mapsDirField,
-              "Browse...", ConverterTooltips.CUSTOM_MAPPING_TABLES, () -> browseDirectory(mapsDirField));
+              ConverterTooltips.CUSTOM_MAPPING_TABLES, () -> browseDirectory(mapsDirField));
 
         fillSupportCheckbox.setToolTipText(ConverterTooltips.FILL_SUPPORT_STAFF);
         verifyCheckbox.setToolTipText(ConverterTooltips.VERIFY_RELOAD);
@@ -252,7 +253,6 @@ public final class ConverterFrame extends JFrame {
           int row,
           String labelText,
           JTextField field,
-          String buttonText,
           @Nullable String tooltipHtml,
           Runnable onBrowse) {
         JLabel label = new JLabel(labelText);
@@ -271,7 +271,7 @@ public final class ConverterFrame extends JFrame {
 
         gbc.gridx = 2;
         gbc.weightx = 0.0;
-        JButton browse = new JButton(buttonText);
+        JButton browse = new JButton("Browse...");
         browse.setToolTipText(tooltipHtml);
         browse.addActionListener(e -> onBrowse.run());
         panel.add(browse, gbc);
@@ -312,7 +312,7 @@ public final class ConverterFrame extends JFrame {
         ConverterFormValidator.FormState saved = preferences.load();
 
         String inputText = (initialArgs.initialInput() != null)
-              ? initialArgs.initialInput().toString() : nonNull(saved.inputPath());
+              ? initialArgs.initialInput().toString() : saved.inputPath();
         Path detectedMekhq = ConverterFormValidator.detectDefaultMekHqDir(
               initialArgs.initialMekhq(),
               saved.mekhqPath(),
@@ -320,27 +320,19 @@ public final class ConverterFrame extends JFrame {
               Path.of(""),
               ConverterProcessLauncher.locateConverterDir());
         String mekhqText = (detectedMekhq != null) ? detectedMekhq.toString() : "";
-        Path parsedSavedInput = ConverterFormValidator.parseUserPath(inputText);
-        Path parsedSavedOutput = ConverterFormValidator.parseUserPath(saved.outputPath());
         String outputText;
         if (initialArgs.initialOutput() != null) {
             outputText = initialArgs.initialOutput().toString();
-        } else if ((detectedMekhq != null)
-              && ((parsedSavedOutput == null)
-                    || ConverterFormValidator.isLegacyAutoOutputDir(parsedSavedOutput, parsedSavedInput))) {
-            Path suggestedOutput = ConverterFormValidator.suggestOutputDir(detectedMekhq, null);
-            outputText = (suggestedOutput != null) ? suggestedOutput.toString() : "";
-            autoFilledOutputText = outputText.isBlank() ? null : outputText;
         } else {
-            outputText = nonNull(saved.outputPath());
-            Path defaultForDetected = ConverterFormValidator.suggestOutputDir(detectedMekhq, null);
-            if ((parsedSavedOutput != null) && (defaultForDetected != null)
-                  && parsedSavedOutput.toAbsolutePath().normalize().equals(defaultForDetected)) {
+            Path suggestedOutput = ConverterFormValidator.suggestOutputDir(detectedMekhq, null);
+            String suggestedText = (suggestedOutput != null) ? suggestedOutput.toString() : "";
+            outputText = saved.outputPath().isBlank() ? suggestedText : saved.outputPath();
+            if (!outputText.isBlank() && outputText.equals(suggestedText)) {
                 autoFilledOutputText = outputText;
             }
         }
         String userDirText = (initialArgs.initialUserDir() != null)
-              ? initialArgs.initialUserDir().toString() : nonNull(saved.userDirPath());
+              ? initialArgs.initialUserDir().toString() : saved.userDirPath();
         Path configuredUserDir = ConverterFormValidator.detectConfiguredMekHqUserDir(detectedMekhq);
         lastConfiguredMekHqUserDir = configuredUserDir;
         if (userDirText.isBlank() && (configuredUserDir != null)) {
@@ -348,7 +340,7 @@ public final class ConverterFrame extends JFrame {
             autoFilledUserDirText = userDirText;
         }
         String mapsDirText = (initialArgs.initialMapsDir() != null)
-              ? initialArgs.initialMapsDir().toString() : nonNull(saved.mapsDirPath());
+              ? initialArgs.initialMapsDir().toString() : saved.mapsDirPath();
 
         inputField.setText(inputText);
         mekhqField.setText(mekhqText);
@@ -362,57 +354,9 @@ public final class ConverterFrame extends JFrame {
     }
 
     private void wireListeners() {
-        mekhqField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                onMekHqDirChanged(true);
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                onMekHqDirChanged(true);
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                onMekHqDirChanged(true);
-            }
-        });
-
-        outputField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                onOutputEdited();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                onOutputEdited();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                onOutputEdited();
-            }
-        });
-
-        userDirField.getDocument().addDocumentListener(new DocumentListener() {
-            @Override
-            public void insertUpdate(DocumentEvent e) {
-                onUserDirEdited();
-            }
-
-            @Override
-            public void removeUpdate(DocumentEvent e) {
-                onUserDirEdited();
-            }
-
-            @Override
-            public void changedUpdate(DocumentEvent e) {
-                onUserDirEdited();
-            }
-        });
-
+        onEdit(mekhqField, () -> onMekHqDirChanged(true));
+        onEdit(outputField, this::onOutputEdited);
+        onEdit(userDirField, this::onUserDirEdited);
         convertButton.addActionListener(e -> startConversion());
         openOutputButton.addActionListener(e -> openDesktopPath(lastOutputDir));
         openReportButton.addActionListener(e -> openDesktopPath(lastReportMarkdown));
@@ -423,6 +367,25 @@ public final class ConverterFrame extends JFrame {
                 if ((running != null) && running.isAlive()) {
                     running.destroyForcibly();
                 }
+            }
+        });
+    }
+
+    private static void onEdit(JTextField field, Runnable action) {
+        field.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                action.run();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                action.run();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                action.run();
             }
         });
     }
@@ -572,14 +535,14 @@ public final class ConverterFrame extends JFrame {
         return (disabled != null) ? disabled : Color.GRAY;
     }
 
-    private void browseFile(JTextField targetField, boolean autoSuggestOutput) {
-        JFileChooser chooser = createChooser(targetField.getText());
+    private void browseExportFile() {
+        JFileChooser chooser = createChooser(inputField.getText());
         chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
         chooser.setFileFilter(new FileNameExtensionFilter("HBS Export JSON (*.json)", "json"));
         if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
             File selected = chooser.getSelectedFile();
-            targetField.setText(selected.getAbsolutePath());
-            if (autoSuggestOutput && outputField.getText().isBlank()) {
+            inputField.setText(selected.getAbsolutePath());
+            if (outputField.getText().isBlank()) {
                 Path validMekHq = ConverterFormValidator.parseUserPath(mekhqField.getText());
                 if ((validMekHq != null) && (ConverterProcessLauncher.validateMekHqDir(validMekHq) != null)) {
                     validMekHq = null;
@@ -699,10 +662,6 @@ public final class ConverterFrame extends JFrame {
         }
     }
 
-    private static String nonNull(@Nullable String value) {
-        return (value == null) ? "" : value;
-    }
-
     private record WorkerOutcome(
           int exitCode,
           @Nullable String reportMarkdown,
@@ -746,7 +705,7 @@ public final class ConverterFrame extends JFrame {
                 Thread.currentThread().interrupt();
                 LOGGER.log(Level.WARNING, "Background conversion worker was interrupted", ex);
                 return new WorkerOutcome(1, null, "Conversion interrupted.");
-            } catch (Exception ex) {
+            } catch (IOException ex) {
                 LOGGER.log(Level.SEVERE, "Background conversion worker failed", ex);
                 return new WorkerOutcome(1, null, ex.getClass().getSimpleName() + ": " + ex.getMessage());
             }
@@ -801,7 +760,7 @@ public final class ConverterFrame extends JFrame {
                     bannerLabel.setText("Conversion failed: " + err);
                     bannerLabel.setForeground(COLOR_ERROR);
                 }
-            } catch (Exception ex) {
+            } catch (InterruptedException | ExecutionException ex) {
                 LOGGER.log(Level.SEVERE, "Failed to retrieve conversion worker outcome", ex);
                 bannerLabel.setText("Conversion failed: " + ex.getMessage());
                 bannerLabel.setForeground(COLOR_ERROR);

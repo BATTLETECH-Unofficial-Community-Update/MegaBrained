@@ -34,32 +34,17 @@
  */
 package io.github.megabrained.converter.model;
 
-import java.util.List;
-
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.annotation.Nullable;
 
 /**
- * Current and visited star system information from an HBS BattleTech export.
+ * Current star system from an HBS BattleTech export.
  *
- * @param currentSystemId    HBS star system def ID
- * @param currentSystemName  current star system display name
- * @param targetSystemId     navigation target def ID, or {@code null}
- * @param targetSystemName   navigation target display name, or {@code null}
- * @param visitedSystemIds   visited system def IDs
- * @param visitedSystemNames visited system display names
+ * @param currentSystemId   HBS star system def ID
+ * @param currentSystemName current star system display name
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record LocationInfo(
       @Nullable String currentSystemId,
-      @Nullable String currentSystemName,
-      @Nullable String targetSystemId,
-      @Nullable String targetSystemName,
-      @Nullable List<String> visitedSystemIds,
-      @Nullable List<String> visitedSystemNames) {
-
-    public LocationInfo {
-        visitedSystemIds = (visitedSystemIds == null) ? List.of() : List.copyOf(visitedSystemIds);
-        visitedSystemNames = (visitedSystemNames == null) ? List.of() : List.copyOf(visitedSystemNames);
-    }
+      @Nullable String currentSystemName) {
 }

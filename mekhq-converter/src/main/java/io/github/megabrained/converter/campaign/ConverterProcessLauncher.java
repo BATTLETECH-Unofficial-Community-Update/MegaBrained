@@ -43,16 +43,10 @@ import java.nio.file.Path;
 import java.security.CodeSource;
 import java.security.ProtectionDomain;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 import io.github.megabrained.converter.HbsToMekHqCli;
 import jakarta.annotation.Nullable;
@@ -64,7 +58,6 @@ import jakarta.annotation.Nullable;
  */
 public final class ConverterProcessLauncher {
     private static final Logger LOGGER = Logger.getLogger(ConverterProcessLauncher.class.getName());
-    private static final Pattern VERSIONED_JAR = Pattern.compile("^(.+?)-\\d[\\w.-]*\\.jar$");
 
     private ConverterProcessLauncher() {
     }
@@ -121,10 +114,8 @@ public final class ConverterProcessLauncher {
      * @param options conversion options (all paths already normalized)
      *
      * @return configured {@link ProcessBuilder}
-     *
-     * @throws IOException if the MekHQ classpath cannot be enumerated
      */
-    public static ProcessBuilder buildChildProcess(ConversionOptions options) throws IOException {
+    public static ProcessBuilder buildChildProcess(ConversionOptions options) {
         Objects.requireNonNull(options, "options");
         String javaBin = resolveJavaExecutable();
         String classpath = buildClasspath(options.mekhqDir());
@@ -174,67 +165,21 @@ public final class ConverterProcessLauncher {
     }
 
     /**
-     * Builds a deduplicated classpath string combining this converter's JAR/classes location with the selected
-     * MekHQ installation's core JARs and {@code lib/*.jar}.
-     *
-     * @param mekhqDir MekHQ installation directory
-     *
-     * @return OS-appropriate classpath string
-     *
-     * @throws IOException if {@code lib/} cannot be listed
+     * Builds the child's classpath from this converter and {@code MekHQ.jar}, whose manifest names MegaMek, MegaMekLab
+     * and the library versions that MekHQ itself runs with.
      */
-    public static String buildClasspath(Path mekhqDir) throws IOException {
+    private static String buildClasspath(Path mekhqDir) {
         List<String> entries = new ArrayList<>();
-
-        // Include converter classes/resources (either built hbs2mekhq.jar or Gradle build/classes + build/resources)
         Path codeSource = locateConverterCodeSource();
         if (codeSource != null) {
             entries.add(codeSource.toString());
-            if (Files.isDirectory(codeSource)) {
-                Path ancestor = codeSource;
-                for (int depth = 0; (depth < 4) && (ancestor != null); depth++) {
-                    Path resourcesMain = ancestor.resolve("resources").resolve("main");
-                    if (Files.isDirectory(resourcesMain)) {
-                        entries.add(resourcesMain.toString());
-                        break;
-                    }
-                    ancestor = ancestor.getParent();
-                }
+            // A Gradle build keeps build/resources/main apart from build/classes/java/main
+            Path resources = codeSource.resolve("../../../resources/main").normalize();
+            if (Files.isDirectory(resources)) {
+                entries.add(resources.toString());
             }
         }
-
-        for (String coreJar : List.of("MekHQ.jar", "MegaMek.jar", "MegaMekLab.jar")) {
-            Path jarPath = mekhqDir.resolve(coreJar);
-            if (Files.isRegularFile(jarPath)) {
-                entries.add(jarPath.toString());
-            }
-        }
-
-        Path libDir = mekhqDir.resolve("lib");
-        if (Files.isDirectory(libDir)) {
-            Map<String, Path> latestByArtifact = new LinkedHashMap<>();
-            List<Path> sortedJars;
-            try (Stream<Path> stream = Files.list(libDir)) {
-                sortedJars = stream
-                      .filter(Files::isRegularFile)
-                      .filter(p -> p.getFileName().toString().endsWith(".jar"))
-                      .sorted(Comparator.comparing(p -> p.getFileName().toString()))
-                      .toList();
-            }
-            for (Path jar : sortedJars) {
-                String name = jar.getFileName().toString();
-                if ("MekHQ.jar".equals(name) || "MegaMek.jar".equals(name) || "MegaMekLab.jar".equals(name)) {
-                    continue;
-                }
-                Matcher m = VERSIONED_JAR.matcher(name);
-                String key = m.matches() ? m.group(1) : name;
-                latestByArtifact.put(key, jar);
-            }
-            for (Path jar : latestByArtifact.values()) {
-                entries.add(jar.toString());
-            }
-        }
-
+        entries.add(mekhqDir.resolve("MekHQ.jar").toString());
         return String.join(File.pathSeparator, entries);
     }
 
@@ -274,30 +219,13 @@ public final class ConverterProcessLauncher {
     }
 
     private static String resolveJavaExecutable() {
-        String bundled = findJavaInHome(System.getProperty("java.home"));
-        if (bundled != null) {
-            return bundled;
-        }
-        String envHome = findJavaInHome(System.getenv("JAVA_HOME"));
-        if (envHome != null) {
-            return envHome;
+        Path javaHome = Path.of(System.getProperty("java.home"), "bin");
+        for (String name : List.of("java.exe", "java")) {
+            Path launcher = javaHome.resolve(name);
+            if (Files.isRegularFile(launcher)) {
+                return launcher.toString();
+            }
         }
         return "java";
-    }
-
-    private static @Nullable String findJavaInHome(@Nullable String home) {
-        if ((home == null) || home.isBlank()) {
-            return null;
-        }
-        Path homePath = Path.of(home.trim());
-        Path windowsJava = homePath.resolve("bin").resolve("java.exe");
-        if (Files.isRegularFile(windowsJava)) {
-            return windowsJava.toString();
-        }
-        Path unixJava = homePath.resolve("bin").resolve("java");
-        if (Files.isRegularFile(unixJava)) {
-            return unixJava.toString();
-        }
-        return null;
     }
 }

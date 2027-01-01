@@ -35,32 +35,23 @@
 package io.github.megabrained.converter.model;
 
 import java.util.List;
-import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.annotation.Nullable;
 
 /**
- * Source runtime, save, difficulty, and mod-list metadata from an HBS BattleTech export.
+ * Source runtime and mod-list metadata from an HBS BattleTech export.
  *
- * @param gameVersion     game version string, or {@code null}
- * @param runtimeKind     runtime flavor ({@code "retail"}, {@code "ucu7"}, or {@code "unknown"})
- * @param exporterVersion MegaBrained exporter version string
- * @param simGameMode     SimGame mode (e.g., {@code "CAREER"} or {@code "KAMEA_CAMPAIGN"})
- * @param instanceGuid    campaign instance GUID, or {@code null}
- * @param saveName        save display name, or {@code null}
- * @param difficulty      difficulty snapshot, or {@code null}
- * @param mods            active ModTek mods
+ * @param gameVersion game version string, or {@code null}
+ * @param runtimeKind runtime flavor ({@code "retail"}, {@code "ucu7"}, or {@code "unknown"})
+ * @param simGameMode SimGame mode (e.g., {@code "CAREER"} or {@code "KAMEA_CAMPAIGN"})
+ * @param mods        active ModTek mods
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SourceInfo(
       @Nullable String gameVersion,
       @Nullable String runtimeKind,
-      @Nullable String exporterVersion,
       @Nullable String simGameMode,
-      @Nullable String instanceGuid,
-      @Nullable String saveName,
-      @Nullable DifficultyInfo difficulty,
       @Nullable List<ModEntry> mods) {
 
     public SourceInfo {
@@ -68,25 +59,11 @@ public record SourceInfo(
     }
 
     /**
-     * Difficulty settings snapshot from HBS BattleTech.
-     *
-     * @param isIronman whether ironman mode is enabled
-     * @param settings  key-value difficulty settings
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record DifficultyInfo(boolean isIronman, @Nullable Map<String, Object> settings) {
-        public DifficultyInfo {
-            settings = (settings == null) ? Map.of() : Map.copyOf(settings);
-        }
-    }
-
-    /**
      * Active mod entry recorded by the exporter.
      *
-     * @param name    mod name
-     * @param version mod version, or {@code null}
+     * @param name mod name
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record ModEntry(String name, @Nullable String version) {
+    public record ModEntry(String name) {
     }
 }

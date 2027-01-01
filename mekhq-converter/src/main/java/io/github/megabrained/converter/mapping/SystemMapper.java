@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.LocationInfo;
 import io.github.megabrained.converter.report.TranslationReport;
 import jakarta.annotation.Nullable;
@@ -150,26 +151,19 @@ public final class SystemMapper {
         if (byName != null) {
             return byName;
         }
-        String normalized = normalize(candidate);
+        String normalized = TextHelper.normalize(candidate);
         for (PlanetarySystem system : systems.getSystems().values()) {
             if (system == null) {
                 continue;
             }
-            if (normalize(system.getId()).equals(normalized)) {
+            if (TextHelper.normalize(system.getId()).equals(normalized)) {
                 return system;
             }
             String nameAtDate = system.getName(date);
-            if ((nameAtDate != null) && normalize(nameAtDate).equals(normalized)) {
+            if ((nameAtDate != null) && TextHelper.normalize(nameAtDate).equals(normalized)) {
                 return system;
             }
         }
         return null;
-    }
-
-    private static String normalize(@Nullable String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 }

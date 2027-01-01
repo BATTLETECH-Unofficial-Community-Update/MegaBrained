@@ -41,7 +41,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 /**
  * Data-driven skill and attribute conversion table loaded from {@code maps/skills.json}.
  *
- * @param skillNames  canonical MekHQ skill type names
  * @param baseTargets MekHQ base target numbers per skill
  * @param gunnery     HBS Gunnery 1..10 mapping
  * @param piloting    HBS Piloting 1..10 mapping
@@ -52,7 +51,6 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SkillMapTable(
-      Map<String, String> skillNames,
       Map<String, Integer> baseTargets,
       Map<Integer, CombatSkillEntry> gunnery,
       Map<Integer, CombatSkillEntry> piloting,

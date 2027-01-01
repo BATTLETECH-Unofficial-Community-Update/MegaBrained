@@ -134,11 +134,8 @@ class CliAndGuiDispatchTest {
 
         Path outDir = ConverterFormValidator.suggestOutputDir(fakeMekhq, exportFile);
         assertEquals(fakeMekhq.resolve("campaigns").resolve("megabrained").toAbsolutePath().normalize(), outDir);
-        Path legacyOutDir = ConverterFormValidator.suggestOutputDir(exportFile);
-        assertEquals(tempDir.resolve("mekhq-output").toAbsolutePath().normalize(), legacyOutDir);
-        assertTrue(ConverterFormValidator.isLegacyAutoOutputDir(legacyOutDir, exportFile));
-        assertFalse(ConverterFormValidator.isLegacyAutoOutputDir(outDir, exportFile));
-        assertFalse(ConverterFormValidator.isLegacyAutoOutputDir(tempDir.resolve("custom-out"), exportFile));
+        assertEquals(tempDir.resolve("mekhq-output").toAbsolutePath().normalize(),
+              ConverterFormValidator.suggestOutputDir(null, exportFile));
 
         ConverterFormValidator.FormState validState = new ConverterFormValidator.FormState(
               exportFile.toString(),
@@ -214,7 +211,7 @@ class CliAndGuiDispatchTest {
         Files.writeString(validDir.resolve("MegaMekLab.jar"), "jar");
 
         Path detected = ConverterFormValidator.detectDefaultMekHqDir(
-              null, tempDir.resolve("missing").toString(), validDir.toString(), tempDir);
+              null, tempDir.resolve("missing").toString(), validDir.toString(), tempDir, null);
         assertEquals(validDir.toAbsolutePath().normalize(), detected);
 
         // Dropping MegaBrainedConverter.exe directly into a MekHQ folder should auto-detect that folder first

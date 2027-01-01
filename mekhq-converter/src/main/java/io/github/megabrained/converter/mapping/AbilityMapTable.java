@@ -60,7 +60,6 @@ public record AbilityMapTable(
      * Rule describing how an HBS ability or trait translates to a MekHQ SPA.
      *
      * @param policy      {@code "map"} or {@code "skip"}
-     * @param hbsName     human-readable HBS ability display name
      * @param spaKey      MekHQ {@code defaultspa.xml} lookup name, or {@code null} when skipped
      * @param optionGroup {@code PilotOptions} group key, or {@code null} (defaults to {@code lvl3Advantages})
      * @param choiceValue optional value for choice-type SPAs (e.g. {@code range_master}), or {@code null}
@@ -71,7 +70,6 @@ public record AbilityMapTable(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AbilityRule(
           String policy,
-          @Nullable String hbsName,
           @Nullable String spaKey,
           @Nullable String optionGroup,
           @Nullable String choiceValue,

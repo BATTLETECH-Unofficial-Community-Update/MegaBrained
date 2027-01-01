@@ -43,7 +43,6 @@ import jakarta.annotation.Nullable;
  * Root data transfer object for an HBS BattleTech {@code hbs-export/v1} snapshot.
  *
  * @param schemaVersion   schema identifier (expected {@code "hbs-export/v1"})
- * @param exportedAtUtc   ISO-8601 UTC export timestamp
  * @param source          source game and exporter metadata
  * @param company         company name, dates, funds, and heraldry
  * @param location        current and visited planetary systems
@@ -58,7 +57,6 @@ import jakarta.annotation.Nullable;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record HbsExport(
       String schemaVersion,
-      @Nullable String exportedAtUtc,
       SourceInfo source,
       CompanyInfo company,
       LocationInfo location,

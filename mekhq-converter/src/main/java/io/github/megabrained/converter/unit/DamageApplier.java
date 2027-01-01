@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.UnitInfo;
 import jakarta.annotation.Nullable;
 import megamek.common.CriticalSlot;
@@ -244,9 +245,9 @@ public final class DamageApplier {
         }
 
         boolean isAmmo = "AmmunitionBox".equalsIgnoreCase(item.componentDefType());
-        String hbsName = normalize(item.uiName());
+        String hbsName = TextHelper.normalize(item.uiName());
         for (Mounted<?> mounted : candidates) {
-            String name = normalize(mounted.getName());
+            String name = TextHelper.normalize(mounted.getName());
             if ((isAmmo == (mounted.getType() instanceof AmmoType)) && !hbsName.isEmpty() && !name.isEmpty()
                   && (name.contains(hbsName) || hbsName.contains(name))) {
                 return mounted;
@@ -269,12 +270,5 @@ public final class DamageApplier {
                 }
             }
         }
-    }
-
-    private static String normalize(@Nullable String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 }

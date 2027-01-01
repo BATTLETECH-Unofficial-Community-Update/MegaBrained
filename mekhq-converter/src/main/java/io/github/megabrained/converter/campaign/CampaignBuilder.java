@@ -55,6 +55,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.zip.GZIPOutputStream;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.mapping.AbilityMapper;
 import io.github.megabrained.converter.mapping.FactionMapper;
 import io.github.megabrained.converter.mapping.MappingTables;
@@ -79,6 +80,7 @@ import io.github.megabrained.converter.unit.DamageApplier;
 import io.github.megabrained.converter.unit.UnitResolver;
 import jakarta.annotation.Nullable;
 import megamek.common.enums.Gender;
+import megamek.common.loaders.EntityLoadingException;
 import megamek.common.loaders.MekSummary;
 import megamek.common.options.OptionsConstants;
 import megamek.common.units.Entity;
@@ -147,7 +149,7 @@ public final class CampaignBuilder {
         report.getExporterWarnings().addAll(export.warnings());
 
         CompanyInfo company = export.company();
-        String companyName = nonBlank(company.name(), "Imported Mercenary Company");
+        String companyName = TextHelper.nonBlank(company.name(), "Imported Mercenary Company");
         String campaignSlug = slugify(companyName);
         LocalDate startDate = parseDate(company.campaignStartDate(), LocalDate.of(3025, 1, 1));
         LocalDate currentDate = parseDate(company.currentDate(), startDate.plusDays(Math.max(0, company.daysPassed())));
@@ -417,13 +419,13 @@ public final class CampaignBuilder {
           AbilityMapper abilityMapper,
           PortraitStager portraitStager,
           TranslationReport report) {
-        String givenName = nonBlank(pilot.firstName(), pilot.callsign());
+        String givenName = TextHelper.nonBlank(pilot.firstName(), pilot.callsign());
         String surname = (pilot.lastName() == null) ? "" : pilot.lastName().trim();
         Faction origin = factionMapper.resolveOriginFaction(pilot.factionId());
 
         Person person = new Person(givenName, surname, campaign, origin.getShortName());
         person.setOriginFaction(origin);
-        person.setCallsign(nonBlank(pilot.callsign(), givenName));
+        person.setCallsign(TextHelper.nonBlank(pilot.callsign(), givenName));
         person.setGender(parseGender(pilot.gender()));
 
         PersonnelRole role = isVehicleCrew ? PersonnelRole.VEHICLE_CREW_GROUND : PersonnelRole.MEKWARRIOR;
@@ -511,7 +513,6 @@ public final class CampaignBuilder {
                   tech.name(),
                   PersonnelRole.MEK_TECH.name(),
                   "Tech/Mek=" + level + " (HBS skill " + tech.skill() + ")",
-                  false,
                   tech.details() == null ? "" : tech.details()));
         }
 
@@ -529,7 +530,6 @@ public final class CampaignBuilder {
                   med.name(),
                   role.name(),
                   skillSummary + " (HBS skill " + med.skill() + ")",
-                  false,
                   med.details() == null ? "" : med.details()));
         }
     }
@@ -542,7 +542,7 @@ public final class CampaignBuilder {
           PersonnelRole role,
           LocalDate startDate,
           LocalDate currentDate) {
-        String trimmed = nonBlank(fullName, "Support Crew");
+        String trimmed = TextHelper.nonBlank(fullName, "Support Crew");
         int space = trimmed.indexOf(' ');
         String given = (space > 0) ? trimmed.substring(0, space) : trimmed;
         String surname = (space > 0) ? trimmed.substring(space + 1).trim() : "";
@@ -573,7 +573,7 @@ public final class CampaignBuilder {
         if (stockSummary != null) {
             try {
                 stockEntity = unitResolver.loadEntity(stockSummary);
-            } catch (Exception ex) {
+            } catch (EntityLoadingException ex) {
                 LOGGER.warn("Failed to instantiate stock entity '{}' for {}: {}",
                       stockSummary.getName(), unitInfo.displayLabel(), ex.getMessage());
             }
@@ -720,8 +720,8 @@ public final class CampaignBuilder {
                       ship.purchasedUpgrades(),
                       note));
                 report.addUnit(new TranslationReport.UnitDecision(
-                      "ship-" + slugify(nonBlank(ship.curDropship(), "dropship")),
-                      nonBlank(ship.curDropshipName(), nonBlank(ship.curDropship(), "DropShip")),
+                      "ship-" + slugify(TextHelper.nonBlank(ship.curDropship(), "dropship")),
+                      TextHelper.nonBlank(ship.curDropshipName(), TextHelper.nonBlank(ship.curDropship(), "DropShip")),
                       "dropship",
                       "dropship",
                       dropShipSummary.getName(),
@@ -729,7 +729,7 @@ public final class CampaignBuilder {
                       "",
                       note));
                 return unit;
-            } catch (Exception ex) {
+            } catch (EntityLoadingException ex) {
                 String warn = "Failed to load DropShip '" + dropShipSummary.getName() + "': " + ex.getMessage();
                 LOGGER.warn(warn, ex);
                 report.addWarning(warn);
@@ -766,7 +766,7 @@ public final class CampaignBuilder {
                       note));
                 report.addUnit(new TranslationReport.UnitDecision(
                       "ship-argo",
-                      nonBlank(ship.curDropshipName(), "Argo"),
+                      TextHelper.nonBlank(ship.curDropshipName(), "Argo"),
                       "dropship",
                       "custom_blk",
                       unitName,
@@ -780,7 +780,7 @@ public final class CampaignBuilder {
             report.addWarning(warn);
         }
 
-        String note = "Ship '" + nonBlank(ship.curDropship(), ship.curDropshipName())
+        String note = "Ship '" + TextHelper.nonBlank(ship.curDropship(), ship.curDropshipName())
               + "' has no canonical MegaMek unit file; preserved in campaign notes and report.";
         report.setShip(new TranslationReport.ShipDecision(
               ship.curDropship(),
@@ -971,9 +971,9 @@ public final class CampaignBuilder {
         StringBuilder sb = new StringBuilder();
         sb.append("Imported from HBS BattleTech via MegaBrained (hbs2mekhq).\n");
         if (export.source() != null) {
-            sb.append("Source: ").append(nonBlank(export.source().runtimeKind(), "unknown"))
-                  .append(" / ").append(nonBlank(export.source().gameVersion(), "unknown"))
-                  .append(" (").append(nonBlank(export.source().simGameMode(), "unknown")).append(")\n");
+            sb.append("Source: ").append(TextHelper.nonBlank(export.source().runtimeKind(), "unknown"))
+                  .append(" / ").append(TextHelper.nonBlank(export.source().gameVersion(), "unknown"))
+                  .append(" (").append(TextHelper.nonBlank(export.source().simGameMode(), "unknown")).append(")\n");
             if (!export.source().mods().isEmpty()) {
                 List<String> modNames = export.source().mods().stream()
                       .map(SourceInfo.ModEntry::name)
@@ -983,8 +983,8 @@ public final class CampaignBuilder {
         }
         ShipInfo ship = export.ship();
         if (ship != null) {
-            sb.append("Ship: ").append(nonBlank(ship.curDropshipName(), nonBlank(ship.curDropship(), "None")))
-                  .append(" (").append(nonBlank(ship.curDropship(), "unknown")).append(")\n");
+            sb.append("Ship: ").append(TextHelper.nonBlank(ship.curDropshipName(), TextHelper.nonBlank(ship.curDropship(), "None")))
+                  .append(" (").append(TextHelper.nonBlank(ship.curDropship(), "unknown")).append(")\n");
             if (!ship.purchasedUpgrades().isEmpty()) {
                 sb.append("Ship Upgrades: ").append(String.join(", ", ship.purchasedUpgrades())).append('\n');
             }
@@ -1045,9 +1045,5 @@ public final class CampaignBuilder {
         // CHECKSTYLE IGNORE ForbiddenWords FOR 1 LINES
         boolean hasMekTrait = pilot.abilityDefNames().contains("TraitDefIAmMech");
         return hasTankTrait && !hasMekTrait;
-    }
-
-    private static String nonBlank(@Nullable String value, String fallback) {
-        return ((value == null) || value.isBlank()) ? fallback : value.trim();
     }
 }

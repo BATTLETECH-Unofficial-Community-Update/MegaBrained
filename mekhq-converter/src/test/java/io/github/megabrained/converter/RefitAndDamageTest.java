@@ -226,13 +226,13 @@ class RefitAndDamageTest {
 
     private static UnitInfo unit(String name, double tonnage, List<UnitInfo.InventoryItem> inventory) {
         return new UnitInfo(
-              "SGRef_7", 0, "active", UnitInfo.KIND_MEK, null, null, name, name, null,
-              tonnage, 0, null, 0, 0, 0, 0, 0, "modified", List.of(), List.of(), inventory);
+              "SGRef_7", 0, "active", UnitInfo.KIND_MEK, null, null, name, name,
+              tonnage, 0, 0, "modified", List.of(), List.of(), inventory);
     }
 
     private static UnitInfo.InventoryItem item(
           String defId, String type, String uiName, String location, String damage, String subType, String ammo) {
         return new UnitInfo.InventoryItem(
-              defId, type, uiName, location, damage, 0, false, null, null, null, subType, null, ammo);
+              defId, type, uiName, location, damage, subType, ammo);
     }
 }

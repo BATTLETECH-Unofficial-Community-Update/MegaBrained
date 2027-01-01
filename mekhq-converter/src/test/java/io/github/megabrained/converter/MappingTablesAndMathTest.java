@@ -383,8 +383,6 @@ class MappingTablesAndMathTest {
               "Argo",
               List.of("argoUpgrade_drive1", "argoUpgrade_mechBay3", "argoUpgrade_pod2",
                     "argoUpgrade_medBay2", "argoUpgrade_structure1"),
-              0,
-              0,
               null,
               null);
 
@@ -435,7 +433,7 @@ class MappingTablesAndMathTest {
         ImageIO.write(rawFluff, "png", shipDir.resolve("argo-fluff.png").toFile());
 
         ShipInfo argo = new ShipInfo(
-              "Argo", "argo", "Argo", List.of("argoUpgrade_mechBay2"), 0, 0,
+              "Argo", "argo", "Argo", List.of("argoUpgrade_mechBay2"),
               "ship/argo-sprite.png", "ship/argo-fluff.png");
 
         Path outUserData = tempDir.resolve("out/userdata");
@@ -491,19 +489,15 @@ class MappingTablesAndMathTest {
         return new PilotInfo(
               guid, "pilot_" + callsign, false, false, callsign, "Tester", callsign, "Male", "Davion",
               30, "", 0,
-              4, 0, 4,
-              4, 0, 4,
-              4, 0, 4,
-              4, 0, 4,
-              0, 0, 0, 3, 0, false, 0, 0, 0,
+              4, 4, 4, 4, 0, 0, 0, 0,
               abilities, tags, null);
     }
 
     private static UnitInfo stubUnit(
           String kind, String defId, String chassisId, String uiName, String name, double tonnage) {
         return new UnitInfo(
-              "guid-" + defId, 0, "active", kind, defId, chassisId, uiName, name, null,
-              tonnage, 0, null, 0, 0, 0, 0, 0, "stock", List.of(), List.of(), List.of());
+              "guid-" + defId, 0, "active", kind, defId, chassisId, uiName, name,
+              tonnage, 0, 0, "stock", List.of(), List.of(), List.of());
     }
 
     private static void checkUnitMap(

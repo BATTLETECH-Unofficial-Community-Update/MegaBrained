@@ -52,6 +52,7 @@ import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.mapping.MappingTables;
 import io.github.megabrained.converter.model.UnitInfo;
 import jakarta.annotation.Nullable;
@@ -326,7 +327,7 @@ public final class CustomMtfBuilder {
                 return dominantSrmAmmo;
             }
 
-            String exact = lookupIgnoreCase(equipmentTable.byComponentDefId(), defId);
+            String exact = TextHelper.lookupIgnoreCase(equipmentTable.byComponentDefId(), defId);
             if (exact != null) {
                 return exact;
             }
@@ -339,7 +340,7 @@ public final class CustomMtfBuilder {
         }
 
         if ((item.weaponSubType() != null) && !item.weaponSubType().isBlank()) {
-            String bySub = lookupIgnoreCase(equipmentTable.byWeaponSubType(), item.weaponSubType());
+            String bySub = TextHelper.lookupIgnoreCase(equipmentTable.byWeaponSubType(), item.weaponSubType());
             if (bySub != null) {
                 return bySub;
             }
@@ -352,7 +353,7 @@ public final class CustomMtfBuilder {
             if ("SRM".equalsIgnoreCase(item.ammoCategoryId())) {
                 return dominantSrmAmmo;
             }
-            return lookupIgnoreCase(equipmentTable.byAmmoCategory(), item.ammoCategoryId());
+            return TextHelper.lookupIgnoreCase(equipmentTable.byAmmoCategory(), item.ammoCategoryId());
         }
 
         return null;
@@ -693,19 +694,6 @@ public final class CustomMtfBuilder {
 
     private static String sanitizeMtfFilename(String raw) {
         return raw.replaceAll("[^A-Za-z0-9._\\- ()]", "_").replaceAll("\\s+", " ").trim();
-    }
-
-    private static @Nullable String lookupIgnoreCase(Map<String, String> map, String key) {
-        String exact = map.get(key);
-        if (exact != null) {
-            return exact;
-        }
-        for (Map.Entry<String, String> entry : map.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(key)) {
-                return entry.getValue();
-            }
-        }
-        return null;
     }
 
     private static @Nullable String matchByPrefix(Map<String, String> prefixes, String defId) {

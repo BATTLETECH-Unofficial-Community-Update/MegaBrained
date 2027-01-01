@@ -55,25 +55,12 @@ import jakarta.annotation.Nullable;
  * @param age               pilot age in years, or {@code null}
  * @param biography         biography text, or {@code null}
  * @param dateOfHireDay     campaign day offset of hire, or {@code null}
- * @param baseGunnery       base Gunnery stat
- * @param bonusGunnery      bonus Gunnery stat
  * @param effectiveGunnery  effective Gunnery stat (1..10)
- * @param basePiloting      base Piloting stat
- * @param bonusPiloting     bonus Piloting stat
  * @param effectivePiloting effective Piloting stat (1..10)
- * @param baseGuts          base Guts stat
- * @param bonusGuts         bonus Guts stat
  * @param effectiveGuts     effective Guts stat (1..10)
- * @param baseTactics       base Tactics stat
- * @param bonusTactics      bonus Tactics stat
  * @param effectiveTactics  effective Tactics stat (1..10)
- * @param experienceSpent   XP spent in HBS
  * @param experienceUnspent unspent XP in HBS
  * @param injuries          current injury hits
- * @param health            base pilot health
- * @param bonusHealth       bonus pilot health
- * @param lethalInjury      whether the pilot suffered a lethal injury
- * @param timeoutRemaining  remaining med-bay recovery days
  * @param meksKilled        number of BattleMeks destroyed
  * @param othersKilled      number of non-Mek units destroyed
  * @param abilityDefNames   unlocked ability and trait def IDs
@@ -94,25 +81,12 @@ public record PilotInfo(
       @Nullable Integer age,
       @Nullable String biography,
       @Nullable Integer dateOfHireDay,
-      int baseGunnery,
-      int bonusGunnery,
       int effectiveGunnery,
-      int basePiloting,
-      int bonusPiloting,
       int effectivePiloting,
-      int baseGuts,
-      int bonusGuts,
       int effectiveGuts,
-      int baseTactics,
-      int bonusTactics,
       int effectiveTactics,
-      int experienceSpent,
       int experienceUnspent,
       int injuries,
-      int health,
-      int bonusHealth,
-      boolean lethalInjury,
-      int timeoutRemaining,
       // CHECKSTYLE IGNORE ForbiddenWords FOR 1 LINES
       @JsonProperty("mechsKilled") int meksKilled,
       int othersKilled,
@@ -128,16 +102,12 @@ public record PilotInfo(
     /**
      * Portrait metadata captured by the in-game exporter.
      *
-     * @param iconId             stock icon asset ID, or {@code null}
-     * @param portraitSettingsId 3D portrait settings preset ID, or {@code null}
      * @param renderedFile       relative path to rendered PNG file, or {@code null}
      * @param renderStatus       render status ({@code "rendered"}, {@code "sprite_fallback"}, or {@code "unavailable"})
      * @param renderError        error detail if rendering failed, or {@code null}
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PortraitInfo(
-          @Nullable String iconId,
-          @Nullable String portraitSettingsId,
           @Nullable String renderedFile,
           @Nullable String renderStatus,
           @Nullable String renderError) {

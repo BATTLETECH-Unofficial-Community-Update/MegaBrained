@@ -36,7 +36,7 @@ package io.github.megabrained.converter.gui;
 
 import java.util.prefs.Preferences;
 
-import jakarta.annotation.Nullable;
+import io.github.megabrained.converter.TextHelper;
 
 /**
  * Persists last-used paths and toggle states for the converter Swing GUI via {@link Preferences}.
@@ -92,17 +92,13 @@ public final class ConverterPreferences {
      * @param state form state to save
      */
     public void save(ConverterFormValidator.FormState state) {
-        prefs.put(KEY_INPUT, nonNull(state.inputPath()));
-        prefs.put(KEY_MEKHQ, nonNull(state.mekhqPath()));
-        prefs.put(KEY_OUTPUT, nonNull(state.outputPath()));
-        prefs.put(KEY_USER_DIR, nonNull(state.userDirPath()));
-        prefs.put(KEY_MAPS_DIR, nonNull(state.mapsDirPath()));
+        prefs.put(KEY_INPUT, TextHelper.nonBlank(state.inputPath(), ""));
+        prefs.put(KEY_MEKHQ, TextHelper.nonBlank(state.mekhqPath(), ""));
+        prefs.put(KEY_OUTPUT, TextHelper.nonBlank(state.outputPath(), ""));
+        prefs.put(KEY_USER_DIR, TextHelper.nonBlank(state.userDirPath(), ""));
+        prefs.put(KEY_MAPS_DIR, TextHelper.nonBlank(state.mapsDirPath(), ""));
         prefs.putBoolean(KEY_INCLUDE_DECEASED, state.includeDeceased());
         prefs.putBoolean(KEY_VERIFY, state.verify());
         prefs.putBoolean(KEY_FILL_SUPPORT, state.fillSupportStaff());
-    }
-
-    private static String nonNull(@Nullable String value) {
-        return (value == null) ? "" : value.trim();
     }
 }

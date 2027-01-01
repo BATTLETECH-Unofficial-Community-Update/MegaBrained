@@ -34,65 +34,22 @@
  */
 package io.github.megabrained.converter.model;
 
-import java.util.List;
-
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.annotation.Nullable;
 
 /**
  * Company-level campaign metadata from an HBS BattleTech export.
  *
  * @param name              mercenary company name
- * @param factionId         HBS company faction identifier, or {@code null}
  * @param campaignStartDate ISO-8601 campaign start date
  * @param daysPassed        days elapsed since start
  * @param currentDate       ISO-8601 current campaign date
  * @param funds             liquid C-Bills balance
- * @param morale            HBS company morale
- * @param mekTechSkill      aggregate bay technical skill points
- * @param medTechSkill      aggregate med-bay skill points
- * @param reputation        MRB / company reputation score
- * @param companyTags       HBS company tags
- * @param heraldry          company heraldry metadata, or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record CompanyInfo(
       String name,
-      @Nullable String factionId,
       String campaignStartDate,
       int daysPassed,
       String currentDate,
-      long funds,
-      int morale,
-      // CHECKSTYLE IGNORE ForbiddenWords FOR 1 LINES
-      @JsonProperty("mechTechSkill") int mekTechSkill,
-      int medTechSkill,
-      int reputation,
-      @Nullable List<String> companyTags,
-      @Nullable HeraldryInfo heraldry) {
-
-    public CompanyInfo {
-        companyTags = (companyTags == null) ? List.of() : List.copyOf(companyTags);
-    }
-
-    /**
-     * Company heraldry metadata from HBS BattleTech.
-     *
-     * @param id             heraldry definition ID
-     * @param name           heraldry display name
-     * @param textureLogoId  texture logo asset ID
-     * @param primaryColor   hex color string
-     * @param secondaryColor hex color string
-     * @param tertiaryColor  hex color string
-     */
-    @JsonIgnoreProperties(ignoreUnknown = true)
-    public record HeraldryInfo(
-          @Nullable String id,
-          @Nullable String name,
-          @Nullable String textureLogoId,
-          @Nullable String primaryColor,
-          @Nullable String secondaryColor,
-          @Nullable String tertiaryColor) {
-    }
+      long funds) {
 }

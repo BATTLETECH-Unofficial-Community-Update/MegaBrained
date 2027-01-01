@@ -36,9 +36,9 @@ package io.github.megabrained.converter.unit;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.mapping.MappingTables;
 import io.github.megabrained.converter.model.UnitInfo;
 import jakarta.annotation.Nullable;
@@ -84,12 +84,12 @@ public final class UnitResolver {
         MekSummaryCache cache = MekSummaryCache.getInstance();
 
         // 1. Direct lookup via maps/units.json
-        String mappedName = lookupIgnoreCase(table.byDefId(), unit.defId());
+        String mappedName = TextHelper.lookupIgnoreCase(table.byDefId(), unit.defId());
         if (mappedName == null) {
-            mappedName = lookupIgnoreCase(table.byChassisId(), unit.chassisId());
+            mappedName = TextHelper.lookupIgnoreCase(table.byChassisId(), unit.chassisId());
         }
         if (mappedName == null) {
-            mappedName = lookupIgnoreCase(table.byUiName(), unit.uiName());
+            mappedName = TextHelper.lookupIgnoreCase(table.byUiName(), unit.uiName());
         }
         if (mappedName != null) {
             MekSummary exact = cache.getMek(mappedName);
@@ -121,9 +121,9 @@ public final class UnitResolver {
      */
     public @Nullable MekSummary resolveDropShip(@Nullable String curDropship, @Nullable String curDropshipName) {
         MekSummaryCache cache = MekSummaryCache.getInstance();
-        String mapped = lookupIgnoreCase(table.dropships(), curDropship);
+        String mapped = TextHelper.lookupIgnoreCase(table.dropships(), curDropship);
         if (mapped == null) {
-            mapped = lookupIgnoreCase(table.dropships(), curDropshipName);
+            mapped = TextHelper.lookupIgnoreCase(table.dropships(), curDropshipName);
         }
         if (mapped != null) {
             return cache.getMek(mapped);
@@ -155,13 +155,13 @@ public final class UnitResolver {
             return null;
         }
 
-        String normalizedUi = normalize(unit.uiName());
+        String normalizedUi = TextHelper.normalize(unit.uiName());
         String parsedDef = stripDefPrefix(unit.defId());
         String parsedChassis = stripDefPrefix(unit.chassisId());
-        String normalizedDef = normalize(parsedDef);
-        String normalizedChassis = normalize(parsedChassis);
+        String normalizedDef = TextHelper.normalize(parsedDef);
+        String normalizedChassis = TextHelper.normalize(parsedChassis);
         String rawVariant = extractRawVariant(parsedDef, parsedChassis);
-        String variantToken = normalize(rawVariant);
+        String variantToken = TextHelper.normalize(rawVariant);
         String variantTailToken = extractVariantTailToken(rawVariant);
         String chassisToken = extractChassisToken(parsedDef, parsedChassis, unit.name());
 
@@ -172,11 +172,11 @@ public final class UnitResolver {
             if ((ms == null) || !matchesUnitKind(unit, ms)) {
                 continue;
             }
-            String msFullNorm = normalize(ms.getName());
-            String msChassisNorm = normalize(ms.getChassis());
-            String msClanChassisNorm = normalize(ms.getClanChassisName());
-            String msPrimaryChassisNorm = normalize(stripParenthetical(ms.getChassis()));
-            String msModelNorm = normalize(ms.getModel());
+            String msFullNorm = TextHelper.normalize(ms.getName());
+            String msChassisNorm = TextHelper.normalize(ms.getChassis());
+            String msClanChassisNorm = TextHelper.normalize(ms.getClanChassisName());
+            String msPrimaryChassisNorm = TextHelper.normalize(stripParenthetical(ms.getChassis()));
+            String msModelNorm = TextHelper.normalize(ms.getModel());
 
             boolean chassisExact = !chassisToken.isEmpty()
                   && (msChassisNorm.equals(chassisToken)
@@ -292,7 +292,7 @@ public final class UnitResolver {
         }
         int lastDash = rawVariant.lastIndexOf('-');
         if ((lastDash > 0) && (lastDash < rawVariant.length() - 1)) {
-            return normalize(rawVariant.substring(lastDash + 1));
+            return TextHelper.normalize(rawVariant.substring(lastDash + 1));
         }
         return "";
     }
@@ -309,31 +309,8 @@ public final class UnitResolver {
         String src = !parsedDef.isEmpty() ? parsedDef : parsedChassis;
         int idx = src.indexOf('_');
         if (idx > 0) {
-            return normalize(src.substring(0, idx));
+            return TextHelper.normalize(src.substring(0, idx));
         }
-        return normalize(name);
-    }
-
-    private static @Nullable String lookupIgnoreCase(Map<String, String> map, @Nullable String key) {
-        if ((key == null) || key.isBlank()) {
-            return null;
-        }
-        String exact = map.get(key);
-        if (exact != null) {
-            return exact;
-        }
-        for (Map.Entry<String, String> entry : map.entrySet()) {
-            if (entry.getKey().equalsIgnoreCase(key)) {
-                return entry.getValue();
-            }
-        }
-        return null;
-    }
-
-    private static String normalize(@Nullable String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+        return TextHelper.normalize(name);
     }
 }

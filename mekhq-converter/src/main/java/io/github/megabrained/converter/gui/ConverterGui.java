@@ -38,6 +38,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
+import javax.swing.UnsupportedLookAndFeelException;
 
 import io.github.megabrained.converter.CliArgs;
 
@@ -77,7 +78,7 @@ public final class ConverterGui {
         }
         try {
             UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ex) {
+        } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ex) {
             LOGGER.log(Level.WARNING, "Unable to set system Look & Feel; keeping Swing default", ex);
         }
     }

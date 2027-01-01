@@ -42,15 +42,13 @@ import jakarta.annotation.Nullable;
 /**
  * DropShip and upgrade snapshot from an HBS BattleTech export.
  *
- * @param curDropship            current ship type ({@code "Leopard"}, {@code "Argo"}, {@code "Union"}, etc.)
- * @param curDropshipDefId       UCU/mod DropShip definition ID, or {@code null}
- * @param curDropshipName        display name of the ship, or {@code null}
- * @param purchasedUpgrades      purchased ship upgrade IDs
- * @param shipLoanMonths         remaining loan months
- * @param shipLoanMonthlyPayment monthly ship loan payment
- * @param spriteFile             optional exported retail ship sprite path relative to {@code hbs-export.json}
- * @param fluffFile              optional exported retail ship fluff illustration path relative to
- *                               {@code hbs-export.json}
+ * @param curDropship        current ship type ({@code "Leopard"}, {@code "Argo"}, {@code "Union"}, etc.)
+ * @param curDropshipDefId   UCU/mod DropShip definition ID, or {@code null}
+ * @param curDropshipName    display name of the ship, or {@code null}
+ * @param purchasedUpgrades  purchased ship upgrade IDs
+ * @param spriteFile         optional exported retail ship sprite path relative to {@code hbs-export.json}
+ * @param fluffFile          optional exported retail ship fluff illustration path relative to
+ *                          {@code hbs-export.json}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record ShipInfo(
@@ -58,8 +56,6 @@ public record ShipInfo(
       @Nullable String curDropshipDefId,
       @Nullable String curDropshipName,
       @Nullable List<String> purchasedUpgrades,
-      int shipLoanMonths,
-      int shipLoanMonthlyPayment,
       @Nullable String spriteFile,
       @Nullable String fluffFile) {
 

@@ -48,6 +48,7 @@ import java.util.Set;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.github.megabrained.converter.TextHelper;
 import jakarta.annotation.Nullable;
 
 /**
@@ -342,14 +343,14 @@ public final class TranslationReport {
         sb.append("## Campaign Summary\n\n");
         sb.append("- **Company:** ").append(companyName).append('\n');
         sb.append("- **Campaign Slug:** `").append(campaignSlug).append("`\n");
-        sb.append("- **Source:** ").append(nullSafe(sourceRuntime))
-              .append(" / ").append(nullSafe(sourceGameVersion))
-              .append(" (").append(nullSafe(simGameMode)).append(")\n");
+        sb.append("- **Source:** ").append(TextHelper.nonBlank(sourceRuntime, "-"))
+              .append(" / ").append(TextHelper.nonBlank(sourceGameVersion, "-"))
+              .append(" (").append(TextHelper.nonBlank(simGameMode, "-")).append(")\n");
         sb.append("- **Dates:** Start `").append(campaignStartDate)
               .append("`, Current `").append(currentDate).append("`\n");
         sb.append("- **Funds:** ").append(String.format(Locale.ROOT, "%,d C-Bills", funds)).append('\n');
         if (system != null) {
-            sb.append("- **Location:** ").append(nullSafe(system.hbsSystemName()))
+            sb.append("- **Location:** ").append(TextHelper.nonBlank(system.hbsSystemName(), "-"))
                   .append(" -> **").append(system.mekhqSystemName()).append("** (`")
                   .append(system.mekhqSystemId()).append("`, ")
                   .append(system.fallback() ? "fallback" : "matched").append(")\n");
@@ -362,8 +363,8 @@ public final class TranslationReport {
             if (verification.enabled() && verification.passed()) {
                 sb.append(" (units=").append(verification.reloadedUnits())
                       .append(", personnel=").append(verification.reloadedPersonnel())
-                      .append(", location=").append(nullSafe(verification.reloadedLocation()))
-                      .append(", funds=").append(nullSafe(verification.reloadedFunds())).append(')');
+                      .append(", location=").append(TextHelper.nonBlank(verification.reloadedLocation(), "-"))
+                      .append(", funds=").append(TextHelper.nonBlank(verification.reloadedFunds(), "-")).append(')');
             } else if (verification.error() != null) {
                 sb.append(" — ").append(verification.error());
             }
@@ -397,20 +398,19 @@ public final class TranslationReport {
                       .append(" | ").append(p.fromHbsTags().isEmpty() ? "-" : esc(String.join(", ", p.fromHbsTags())))
                       .append(" | ").append(p.generatedFillIn().isEmpty()
                             ? "-" : esc(String.join(", ", p.generatedFillIn())))
-                      .append(" | ").append(esc(nullSafe(p.atowBackgroundNotes()))).append(" |\n");
+                      .append(" | ").append(esc(TextHelper.nonBlank(p.atowBackgroundNotes(), "-"))).append(" |\n");
             }
             sb.append('\n');
         }
 
         if (!techs.isEmpty()) {
             sb.append("## HBS-Exported Support Techs & Medics (").append(techs.size()).append(")\n\n");
-            sb.append("| Name | Role | Skill | Source | Notes |\n");
-            sb.append("|---|---|---|---|---|\n");
+            sb.append("| Name | Role | Skill | Notes |\n");
+            sb.append("|---|---|---|---|\n");
             for (TechDecision t : techs) {
                 sb.append("| ").append(esc(t.name()))
                       .append(" | ").append(esc(t.role()))
                       .append(" | ").append(esc(t.skillSummary()))
-                      .append(" | ").append(t.synthesized() ? "synthesized" : "exported")
                       .append(" | ").append(esc(t.notes())).append(" |\n");
             }
             sb.append('\n');
@@ -440,7 +440,7 @@ public final class TranslationReport {
                     for (GeneratedPersonEntry gp : generatedSupport.persons()) {
                         sb.append("| ").append(esc(gp.name()))
                               .append(" | ").append(esc(gp.role()))
-                              .append(" | ").append(esc(nullSafe(gp.assignment())))
+                              .append(" | ").append(esc(TextHelper.nonBlank(gp.assignment(), "-")))
                               .append(" | ").append(esc(gp.generatorSource())).append(" |\n");
                     }
                     sb.append('\n');
@@ -487,7 +487,7 @@ public final class TranslationReport {
                 sb.append("| ").append(esc(u.displayLabel()))
                       .append(" | ").append(esc(u.unitKind()))
                       .append(" | ").append(esc(u.resolutionMode()))
-                      .append(" | ").append(esc(nullSafe(u.mekhqUnitName())))
+                      .append(" | ").append(esc(TextHelper.nonBlank(u.mekhqUnitName(), "-")))
                       .append(" | ").append(u.customMtfFile() == null ? "-" : '`' + esc(u.customMtfFile()) + '`')
                       .append(" | ").append(esc(details)).append(" |\n");
             }
@@ -496,8 +496,8 @@ public final class TranslationReport {
 
         if (ship != null) {
             sb.append("## DropShip & Upgrades\n\n");
-            sb.append("- **HBS Ship:** ").append(nullSafe(ship.curDropship()))
-                  .append(" (").append(nullSafe(ship.shipName())).append(")\n");
+            sb.append("- **HBS Ship:** ").append(TextHelper.nonBlank(ship.curDropship(), "-"))
+                  .append(" (").append(TextHelper.nonBlank(ship.shipName(), "-")).append(")\n");
             sb.append("- **Status:** ").append(ship.status());
             if (ship.mekhqUnitName() != null) {
                 sb.append(" -> **").append(ship.mekhqUnitName()).append("**");
@@ -578,10 +578,6 @@ public final class TranslationReport {
         return sb.toString();
     }
 
-    private static String nullSafe(@Nullable String value) {
-        return (value == null || value.isBlank()) ? "-" : value;
-    }
-
     private static String esc(@Nullable String value) {
         if (value == null) {
             return "";
@@ -623,7 +619,6 @@ public final class TranslationReport {
           String name,
           String role,
           String skillSummary,
-          boolean synthesized,
           String notes) {
     }
 

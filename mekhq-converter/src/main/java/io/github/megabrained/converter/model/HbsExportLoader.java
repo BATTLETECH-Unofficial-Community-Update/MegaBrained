@@ -66,24 +66,6 @@ public final class HbsExportLoader {
           "lastDropPairing",
           "warnings");
 
-    private final ObjectMapper mapper;
-
-    /**
-     * Creates a new loader backed by a standard Jackson {@link ObjectMapper}.
-     */
-    public HbsExportLoader() {
-        this(new ObjectMapper());
-    }
-
-    /**
-     * Creates a new loader with the supplied {@link ObjectMapper}.
-     *
-     * @param mapper Jackson mapper
-     */
-    public HbsExportLoader(ObjectMapper mapper) {
-        this.mapper = Objects.requireNonNull(mapper, "mapper");
-    }
-
     /**
      * Reads and validates an HBS campaign export JSON file.
      *
@@ -100,6 +82,7 @@ public final class HbsExportLoader {
             throw new IOException("Export file does not exist: " + inputFile);
         }
 
+        ObjectMapper mapper = new ObjectMapper();
         JsonNode root = mapper.readTree(inputFile.toFile());
         if ((root == null) || !root.isObject()) {
             throw new IllegalArgumentException("HBS export root must be a JSON object: " + inputFile);

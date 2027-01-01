@@ -38,6 +38,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
+import io.github.megabrained.converter.TextHelper;
 import io.github.megabrained.converter.model.ReputationEntry;
 import io.github.megabrained.converter.report.TranslationReport;
 import jakarta.annotation.Nullable;
@@ -87,15 +88,7 @@ public final class FactionMapper {
         if ((hbsFactionId == null) || hbsFactionId.isBlank()) {
             return null;
         }
-        String mapped = table.factions().get(hbsFactionId);
-        if (mapped == null) {
-            for (var entry : table.factions().entrySet()) {
-                if (entry.getKey().equalsIgnoreCase(hbsFactionId)) {
-                    mapped = entry.getValue();
-                    break;
-                }
-            }
-        }
+        String mapped = TextHelper.lookupIgnoreCase(table.factions(), hbsFactionId);
         if (mapped != null) {
             return mapped;
         }

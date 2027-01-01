@@ -43,7 +43,6 @@ import io.github.megabrained.converter.report.TranslationReport;
 import megamek.common.units.Entity;
 import megamek.common.units.Jumpship;
 import megamek.common.units.SmallCraft;
-import megamek.common.units.UnitType;
 import megamek.logging.MMLogger;
 import mekhq.MHQConstants;
 import mekhq.campaign.Campaign;
@@ -299,14 +298,6 @@ public final class SupportStaffFiller {
     }
 
     private static boolean needsVesselCrew(Entity entity) {
-        if ((entity instanceof SmallCraft) || (entity instanceof Jumpship)) {
-            return true;
-        }
-        int unitType = entity.getUnitType();
-        return (unitType == UnitType.SMALL_CRAFT)
-              || (unitType == UnitType.DROPSHIP)
-              || (unitType == UnitType.JUMPSHIP)
-              || (unitType == UnitType.WARSHIP)
-              || (unitType == UnitType.SPACE_STATION);
+        return (entity instanceof SmallCraft) || (entity instanceof Jumpship);
     }
 }

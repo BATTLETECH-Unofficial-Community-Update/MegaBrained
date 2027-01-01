@@ -60,12 +60,11 @@ public record TechRoster(
     /**
      * Individual technician or medical officer entry.
      *
-     * @param id      HBS definition identifier
      * @param name    display name
      * @param details biographical or role details, or {@code null}
      * @param skill   HBS tech/med skill contribution
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record TechEntry(String id, String name, @Nullable String details, int skill) {
+    public record TechEntry(String name, @Nullable String details, int skill) {
     }
 }
