@@ -3,8 +3,8 @@
     <TargetFramework>net472</TargetFramework>
     <AssemblyName>MegaBrained</AssemblyName>
     <RootNamespace>MegaBrained</RootNamespace>
-    <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">0.1.0.0</AssemblyVersion>
-    <FileVersion Condition="'$(FileVersion)' == ''">0.1.0.0</FileVersion>
+    <AssemblyVersion Condition="'$(AssemblyVersion)' == ''">0.1.1.0</AssemblyVersion>
+    <FileVersion Condition="'$(FileVersion)' == ''">0.1.1.0</FileVersion>
     <Nullable>disable</Nullable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>

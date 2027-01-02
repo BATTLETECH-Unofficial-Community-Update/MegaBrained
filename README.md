@@ -33,7 +33,7 @@ MegaBrained/
 
 Install the built `MegaBrained/` mod folder into your BattleTech `Mods/` directory (requires ModTek). Load a career or campaign save, press **Esc** on the Argo to open the Options menu, and click **EXPORT TO MEKHQ** (or press the configured hotkey, default `Ctrl+Shift+E`).
 
-Exports are written to `<ModFolder>/exports/<company-slug>-day-<n>/` containing:
+Exports are written to `Documents/MegaBrained/<company-slug>-day-<n>/` containing:
 - `hbs-export.json` (`hbs-export/v1`)
 - `portraits/*.png` (256×256 rendered pilot portraits)
 

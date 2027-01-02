@@ -44,7 +44,7 @@ Output DLL path: `MegaBrained/bin/MegaBrained.dll`.
 1. Load your Campaign or Career save onto the Leopard / Argo (SimGame).
 2. Open the **Escape / Options Menu** and click **`EXPORT TO MEKHQ`** — or press **`Ctrl+Shift+E`**.
 3. Review or customize the folder name in the confirmation popup and click **Confirm**.
-4. Wait briefly while portraits render asynchronously; a completion dialog displays the output path (by default `Mods\MegaBrained\exports\<company>-day-<n>\hbs-export.json` plus `portraits\*.png`).
+4. Wait briefly while portraits render asynchronously; a completion dialog displays the output path (by default `Documents\MegaBrained\<company>-day-<n>\hbs-export.json` plus `portraits\*.png`).
 5. Feed `hbs-export.json` into `mekhq-converter` (`hbs2mekhq`) to generate a MekHQ `.cpnx.gz` campaign.
 
 ## Configuration
@@ -57,7 +57,7 @@ Edit the `Settings` block in `MegaBrained/mod.json`:
 | `MenuButtonLabel` | `"EXPORT TO MEKHQ"` | Display label for the injected menu button. |
 | `EnableHotkey` | `true` | Enables the in-game export hotkey while in SimGame outside combat and text fields. |
 | `Hotkey` | `"Ctrl+Shift+E"` | Modifier + Unity `KeyCode` combination (supports `Ctrl`, `Shift`, `Alt` + key name). |
-| `ExportDirectory` | `""` | Root directory for interactive exports. Blank defaults to `<ModDirectory>/exports`. Supports environment variables. |
+| `ExportDirectory` | `""` | Folder that holds your exports. Blank means `MegaBrained` in your Documents folder, and a relative path starts there. Supports environment variables. Don't choose a folder inside the mod, because updating the mod deletes it. |
 | `IncludeGraveyard` | `false` | When `true`, also exports deceased pilots from `SimGameState.Graveyard` with `isDeceased: true`. |
 | `ExportPortraits` | `true` | Captures pilot portraits into `<export>/portraits/*.png`. |
 | `PortraitSize` | `256` | Target render resolution (`64`, `128`, `256`, or `512`). |

@@ -1,7 +1,7 @@
 {
   "Name": "MegaBrained",
   "Enabled": true,
-  "Version": "0.1.0",
+  "Version": "0.1.1",
   "Author": "InternetDadCo",
   "Website": "https://github.com/BATTLETECH-Unofficial-Community-Update/MegaBrained",
   "Description": "Exports the active BattleTech (HBS / Unity 7 UCU) SimGame campaign snapshot and pilot portraits to hbs-export/v1 JSON for conversion into MegaMek / MekHQ. Licensed under GPLv3.",

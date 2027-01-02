@@ -99,7 +99,7 @@ namespace MegaBrained
 
             string companyName = sim.Player1sMercUnitHeraldryDef?.Description?.Name ?? "Campaign";
             string defaultFolder = SnapshotHelpers.BuildDefaultExportFolderName(companyName, sim.DaysPassed);
-            string baseRoot = ResolveInteractiveExportRoot(ModEntry.Settings);
+            string baseRoot = ModEntry.Settings.ResolveExportRoot();
 
             string body =
                 $"Export '{companyName}' (Day {sim.DaysPassed}) to an hbs-export/v1 snapshot for MekHQ.\n\n"
@@ -329,14 +329,6 @@ namespace MegaBrained
 
                 ShowPopup("MEKHQ EXPORT COMPLETE", sb.ToString().TrimEnd(), "OK");
             }
-        }
-
-        private static string ResolveInteractiveExportRoot(ModSettings settings)
-        {
-            // Path.Combine keeps an absolute ExportDirectory as it is.
-            string configured = Environment.ExpandEnvironmentVariables(settings.ExportDirectory);
-            return Path.GetFullPath(
-                Path.Combine(ModEntry.ModDirectory, configured.Length == 0 ? "exports" : configured));
         }
 
         private static void ShowPopup(string title, string body, string buttonLabel)

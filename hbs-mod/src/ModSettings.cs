@@ -24,6 +24,7 @@
  */
 
 using System;
+using System.IO;
 using Newtonsoft.Json;
 
 namespace MegaBrained
@@ -93,6 +94,19 @@ namespace MegaBrained
 
             settings.Normalize();
             return settings;
+        }
+
+        /// <summary>
+        /// The folder that holds one folder per export: Documents/MegaBrained, or <see cref="ExportDirectory"/>. The default is not
+        /// inside the mod's own folder, which mod managers and the UCU launcher delete when they update the mod.
+        /// </summary>
+        public string ResolveExportRoot()
+        {
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+
+            // Path.Combine keeps an absolute ExportDirectory as it is.
+            return Path.GetFullPath(Path.Combine(
+                documents, "MegaBrained", Environment.ExpandEnvironmentVariables(ExportDirectory)));
         }
 
         public void Normalize()

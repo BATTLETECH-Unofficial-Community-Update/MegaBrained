@@ -24,7 +24,6 @@
  */
 
 using System;
-using System.IO;
 using System.Reflection;
 using BattleTech;
 using HarmonyLib;
@@ -49,16 +48,11 @@ namespace MegaBrained
 
         public static ModSettings Settings { get; private set; } = new ModSettings();
 
-        public static string ModDirectory { get; private set; } = string.Empty;
-
         /// <summary>
         /// ModTek entry point invoked when the mod assembly loads.
         /// </summary>
         public static void Init(string modDirectory, string settingsJSON)
         {
-            ModDirectory = string.IsNullOrWhiteSpace(modDirectory)
-                ? Directory.GetCurrentDirectory()
-                : Path.GetFullPath(modDirectory);
             Settings = ModSettings.ParseJson(settingsJSON, LogWarning);
 
             try

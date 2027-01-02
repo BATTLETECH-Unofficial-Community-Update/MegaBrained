@@ -24,6 +24,7 @@
  */
 
 using System;
+using System.IO;
 using System.Collections.Generic;
 using Xunit;
 
@@ -60,6 +61,20 @@ namespace MegaBrained.Tests
             Assert.Equal(128, loaded.PortraitSize);
             Assert.Equal(60.0f, loaded.PortraitTimeoutSeconds);
             Assert.Equal("EXPORT NOW", loaded.MenuButtonLabel);
+        }
+
+        [Fact]
+        public void ResolveExportRoot_DefaultsToDocumentsAndKeepsAnAbsoluteFolder()
+        {
+            string expected = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "MegaBrained");
+            string absolute = Path.Combine(Path.GetTempPath(), "my-exports");
+
+            Assert.Equal(Path.GetFullPath(expected), new ModSettings().ResolveExportRoot());
+            Assert.Equal(
+                Path.GetFullPath(Path.Combine(expected, "old")),
+                new ModSettings { ExportDirectory = "old" }.ResolveExportRoot());
+            Assert.Equal(Path.GetFullPath(absolute), new ModSettings { ExportDirectory = absolute }.ResolveExportRoot());
         }
 
         [Fact]

@@ -8,8 +8,8 @@ plugins {
 
 group = 'io.github.megabrained'
 def resolvedVersion = project.findProperty('releaseVersion')?.toString()?.trim()
-version = resolvedVersion ? resolvedVersion : '0.1.0'
-def numericVersion = (version =~ /^(\d+\.\d+\.\d+)/) ? (version =~ /^(\d+\.\d+\.\d+)/)[0][1] + '.0' : '0.1.0.0'
+version = resolvedVersion ? resolvedVersion : '0.1.1'
+def numericVersion = (version =~ /^(\d+\.\d+\.\d+)/) ? (version =~ /^(\d+\.\d+\.\d+)/)[0][1] + '.0' : '0.1.1.0'
 
 java {
     toolchain {
